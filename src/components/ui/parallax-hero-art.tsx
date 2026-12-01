@@ -170,12 +170,12 @@ export default function ParallaxHeroArt({
         className="character-hero-art-stage group relative w-full flex items-center justify-center select-none overflow-visible cursor-pointer"
         style={{ perspective: "1200px", height: "clamp(520px, 58vh, 720px)" }}
       >
-        {/* Layer 1 (Deep Background): Elemental Ambient Mandala & Radiant Aurora */}
+        {/* Layer 1 (Deep Background): Elemental Ambient Mandala & Radiant Aurora (zero blur filter) */}
         <div
-          className="character-hero-ambient-glow pointer-events-none absolute inset-0 rounded-full blur-[110px] transition-transform duration-500 ease-out opacity-45"
+          className="character-hero-ambient-glow pointer-events-none absolute inset-0 rounded-full transition-transform duration-500 ease-out opacity-55"
           style={{
-            background: elementGlow,
-            transform: `translate3d(${tilt.x * -0.8}px, ${tilt.y * 0.8}px, -60px) scale(1.08)`,
+            background: `radial-gradient(circle, ${elementGlow} 0%, transparent 66%)`,
+            transform: `translate3d(${tilt.x * -0.8}px, ${tilt.y * 0.8}px, -60px) scale(1.12)`,
           }}
           aria-hidden="true"
         />

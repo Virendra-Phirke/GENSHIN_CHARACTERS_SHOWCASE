@@ -280,14 +280,14 @@
 
 .character-hero-ambient-glow {
   position: absolute;
-  width: 78%;
-  height: 78%;
+  width: 90%;
+  height: 90%;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--element-glow, rgba(200, 169, 110, 0.3)), transparent 72%);
-  filter: blur(65px);
+  background: radial-gradient(circle, var(--element-glow, rgba(200, 169, 110, 0.25)) 0%, transparent 68%);
   opacity: 0.65;
   pointer-events: none;
   z-index: 0;
+  will-change: transform, opacity;
   animation: glow-pulse 8s ease-in-out infinite alternate;
 }
 
@@ -550,6 +550,9 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: linear-gradient(155deg, rgba(24, 31, 43, 0.82), rgba(14, 18, 26, 0.9));
   border-radius: 4px;
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
 }
 
 .build-panel::after {
