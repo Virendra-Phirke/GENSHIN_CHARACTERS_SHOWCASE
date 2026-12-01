@@ -43,7 +43,7 @@ export default function CelestialBackground({
     if (!ctx) return;
 
     let animId: number;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let width = (canvas.width = window.innerWidth * dpr);
     let height = (canvas.height = window.innerHeight * dpr);
 
@@ -198,13 +198,13 @@ export default function CelestialBackground({
     };
 
     // Scaled particle density based on viewport size
-    const particleCount = Math.min(Math.floor((window.innerWidth * dpr) / 36), 65);
+    const particleCount = Math.min(Math.floor((window.innerWidth * dpr) / 42), 48);
     const particles: Particle[] = Array.from({ length: particleCount }, () => spawnParticle());
 
     let tick = 0;
 
     // =========================================================================
-    // ELEMENTAL SHAPE DRAWING HELPERS
+    // ELEMENTAL SHAPE DRAWING HELPERS (zero shadowBlur for 120fps scroll)
     // =========================================================================
 
     // 1. Pyro Ember Spark (tapered diamond flame)
@@ -213,8 +213,6 @@ export default function CelestialBackground({
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rotation);
       ctx.fillStyle = p.color;
-      ctx.shadowColor = palette.glow;
-      ctx.shadowBlur = 12 * dpr;
       ctx.globalAlpha = currentAlpha;
 
       const s = p.size;
@@ -226,7 +224,6 @@ export default function CelestialBackground({
 
       // Bright inner core
       ctx.fillStyle = "#ffffff";
-      ctx.shadowBlur = 4 * dpr;
       ctx.beginPath();
       ctx.arc(0, -s * 0.2, s * 0.35, 0, Math.PI * 2);
       ctx.fill();
@@ -244,8 +241,6 @@ export default function CelestialBackground({
       // Outer delicate iridescent ring
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 1 * dpr;
-      ctx.shadowColor = palette.glow;
-      ctx.shadowBlur = 8 * dpr;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.stroke();
@@ -256,7 +251,6 @@ export default function CelestialBackground({
 
       // Specular highlight crescent at top-left
       ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
-      ctx.shadowBlur = 2 * dpr;
       ctx.beginPath();
       ctx.arc(-r * 0.35, -r * 0.35, r * 0.28, 0, Math.PI * 2);
       ctx.fill();
@@ -271,8 +265,6 @@ export default function CelestialBackground({
       ctx.rotate(p.rotation);
       ctx.globalAlpha = currentAlpha;
       ctx.fillStyle = p.color;
-      ctx.shadowColor = palette.glow;
-      ctx.shadowBlur = 14 * dpr;
 
       const s = p.size * 1.3;
       // 4-pointed sharp electric star
@@ -288,7 +280,6 @@ export default function CelestialBackground({
 
       // Hot white center
       ctx.fillStyle = "#ffffff";
-      ctx.shadowBlur = 4 * dpr;
       ctx.beginPath();
       ctx.arc(0, 0, s * 0.4, 0, Math.PI * 2);
       ctx.fill();
@@ -303,8 +294,6 @@ export default function CelestialBackground({
       ctx.rotate(p.rotation);
       ctx.globalAlpha = currentAlpha;
       ctx.strokeStyle = p.color;
-      ctx.shadowColor = palette.glow;
-      ctx.shadowBlur = 8 * dpr;
       ctx.lineWidth = 1 * dpr;
 
       const len = p.size * 2.2;
@@ -331,8 +320,6 @@ export default function CelestialBackground({
       ctx.globalAlpha = currentAlpha;
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 0.8 * dpr;
-      ctx.shadowColor = palette.glow;
-      ctx.shadowBlur = 10 * dpr;
 
       const r = p.size * 1.6;
 
@@ -357,7 +344,6 @@ export default function CelestialBackground({
 
       // Diamond core
       ctx.fillStyle = "#ffffff";
-      ctx.shadowBlur = 3 * dpr;
       ctx.beginPath();
       ctx.arc(0, 0, p.size * 0.35, 0, Math.PI * 2);
       ctx.fill();
@@ -376,8 +362,6 @@ export default function CelestialBackground({
 
       ctx.globalAlpha = currentAlpha;
       ctx.fillStyle = p.color;
-      ctx.shadowColor = palette.glow;
-      ctx.shadowBlur = 9 * dpr;
 
       const s = p.size * 1.4;
       ctx.beginPath();
@@ -404,8 +388,6 @@ export default function CelestialBackground({
       ctx.rotate(p.rotation);
       ctx.globalAlpha = currentAlpha;
       ctx.fillStyle = p.color;
-      ctx.shadowColor = palette.glow;
-      ctx.shadowBlur = 10 * dpr;
 
       const s = p.size * 1.3;
       // Diamond polygon
@@ -440,8 +422,6 @@ export default function CelestialBackground({
       if (normElement === "electro" && tick % 2 === 0) {
         ctx.save();
         ctx.lineWidth = 0.8 * dpr;
-        ctx.shadowColor = palette.glow;
-        ctx.shadowBlur = 10 * dpr;
         for (let i = 0; i < particles.length; i++) {
           if (!particles[i].isSpecial) continue;
           for (let j = i + 1; j < particles.length; j++) {
