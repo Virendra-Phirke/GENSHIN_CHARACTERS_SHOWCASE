@@ -329,7 +329,7 @@ export default function ShareBuildCardModal({
         },
       } as Parameters<typeof html2canvas>[1]);
 
-      const filename = `${character.name.toLowerCase().replace(/\s+/g, "_")}_${themeKey}_${layout}_UID${profile.uid}.png`;
+      const filename = `${character.name.toLowerCase().replace(/\s+/g, "_")}_${themeKey}_${layout}_UID${profile.uid}.webp`;
 
       const triggerDownload = (dataUrl: string) => {
         const a = document.createElement("a");
@@ -348,11 +348,11 @@ export default function ShareBuildCardModal({
             triggerDownload(url);
             setTimeout(() => URL.revokeObjectURL(url), 3000);
           } else {
-            triggerDownload(canvas.toDataURL("image/png"));
+            triggerDownload(canvas.toDataURL("image/webp", 0.95));
           }
-        }, "image/png");
+        }, "image/webp", 0.95);
       } else {
-        triggerDownload(canvas.toDataURL("image/png"));
+        triggerDownload(canvas.toDataURL("image/webp", 0.95));
       }
     } catch (err) {
       console.error("Poster download error:", err);
@@ -367,10 +367,10 @@ export default function ShareBuildCardModal({
           scrollX: 0,
           scrollY: 0,
         } as Parameters<typeof html2canvas>[1]);
-        const dataUrl = canvas.toDataURL("image/png");
+        const dataUrl = canvas.toDataURL("image/webp", 0.95);
         const a = document.createElement("a");
         a.href = dataUrl;
-        a.download = `build_poster_UID${profile.uid}.png`;
+        a.download = `build_poster_UID${profile.uid}.webp`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -595,7 +595,7 @@ export default function ShareBuildCardModal({
                             }}
                           >
                             <Image
-                              src={`/images/elements/${character.element.toLowerCase()}.png`}
+                              src={`/images/elements/${character.element.toLowerCase()}.webp`}
                               alt={character.element}
                               width={16}
                               height={16}
@@ -834,7 +834,7 @@ export default function ShareBuildCardModal({
                             }}
                           >
                             <Image
-                              src={`/images/elements/${character.element.toLowerCase()}.png`}
+                              src={`/images/elements/${character.element.toLowerCase()}.webp`}
                               alt={character.element}
                               width={20}
                               height={20}

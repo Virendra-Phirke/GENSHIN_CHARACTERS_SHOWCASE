@@ -703,7 +703,7 @@ export default function UnifiedShowcaseView({
                 >
                   {activeCharacter.element ? (
                     <Image
-                      src={`/images/elements/${activeCharacter.element.toLowerCase()}.png`}
+                      src={`/images/elements/${activeCharacter.element.toLowerCase()}.webp`}
                       alt={activeCharacter.element}
                       width={22}
                       height={22}

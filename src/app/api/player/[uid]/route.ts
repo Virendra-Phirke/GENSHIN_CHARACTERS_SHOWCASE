@@ -400,7 +400,9 @@ function normalizeArtifact(item: EnkaEquipment, textMap: TextMap, relicStore: En
     substats,
     critValue,
     icon: flat?.icon ? `https://static.nanoka.cc/assets/gi/${flat.icon}.webp` : undefined,
-    iconFallback: flat?.icon ? `https://enka.network/ui/${flat.icon}.png` : undefined,
+    iconFallback: flat?.icon
+      ? `/api/proxy-image?url=${encodeURIComponent(`https://enka.network/ui/${flat.icon}.png`)}`
+      : undefined,
   };
 }
 
@@ -480,7 +482,9 @@ async function normalizeCharacter(character: EnkaCharacter, textMap: TextMap, re
             : undefined,
           substat: getEquipStat(weaponSubstat),
           icon: weaponFlat?.icon ? `https://static.nanoka.cc/assets/gi/${weaponFlat.icon}.webp` : undefined,
-          iconFallback: weaponFlat?.icon ? `https://enka.network/ui/${weaponFlat.icon}.png` : undefined,
+          iconFallback: weaponFlat?.icon
+            ? `/api/proxy-image?url=${encodeURIComponent(`https://enka.network/ui/${weaponFlat.icon}.png`)}`
+            : undefined,
         }
       : undefined,
     artifacts,

@@ -52,7 +52,7 @@ function formatAssetUrl(rawPath: string | undefined): { webp: string; png: strin
   if (!filename) return undefined;
   return {
     webp: `https://static.nanoka.cc/assets/gi/${filename}.webp`,
-    png: `https://enka.network/ui/${filename}.png`,
+    png: `/api/proxy-image?url=${encodeURIComponent(`https://enka.network/ui/${filename}.png`)}`,
   };
 }
 
@@ -127,7 +127,7 @@ async function loadCharacterMetadata(): Promise<Map<number, CharacterAssetMetada
         element: avatar.Element ? ELEMENT_NAMES[avatar.Element] : undefined,
         rarity: avatar.QualityType === "QUALITY_ORANGE" ? 5 : avatar.QualityType === "QUALITY_PURPLE" ? 4 : undefined,
         splashUrl: `https://static.nanoka.cc/assets/gi/UI_Gacha_AvatarImg_${internalName}.webp`,
-        fallbackUrl: `https://enka.network/ui/UI_Gacha_AvatarImg_${internalName}.png`,
+        fallbackUrl: `/api/proxy-image?url=${encodeURIComponent(`https://enka.network/ui/UI_Gacha_AvatarImg_${internalName}.png`)}`,
         skills,
         constellations,
       });

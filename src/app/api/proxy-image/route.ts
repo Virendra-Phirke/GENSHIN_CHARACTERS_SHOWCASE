@@ -1,10 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
+import sharp from "sharp";
 
-// 1x1 transparent PNG fallback buffer
-const TRANSPARENT_PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+// 1x1 transparent WebP fallback buffer
+const TRANSPARENT_WEBP = Buffer.from(
+  "UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==",
   "base64"
 );
+
+const ALLOWED_HOSTS = [
+  "enka.network",
+  "static.nanoka.cc",
+  "upload-os-bbs.hoyolab.com",
+  "fastly.jsdelivr.net",
+  "raw.githubusercontent.com",
+  "ambr.top",
+  "gi.yatta.top",
+  "homdgcat.wiki",
+  "shinshin.moe",
+  "genshin.jmp.blue",
+  "api.ambr.top",
+];
+
+function emptyWebpResponse() {
+  return new NextResponse(TRANSPARENT_WEBP, {
+    headers: {
+      "Content-Type": "image/webp",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
 
 export async function GET(req: NextRequest) {
   const url = req.nextUrl.searchParams.get("url");
@@ -14,27 +38,8 @@ export async function GET(req: NextRequest) {
 
   try {
     const parsed = new URL(url);
-    const allowedHosts = [
-      "enka.network",
-      "static.nanoka.cc",
-      "upload-os-bbs.hoyolab.com",
-      "fastly.jsdelivr.net",
-      "raw.githubusercontent.com",
-      "ambr.top",
-      "gi.yatta.top",
-      "homdgcat.wiki",
-      "shinshin.moe",
-      "genshin.jmp.blue",
-      "api.ambr.top",
-    ];
-
-    if (!allowedHosts.some((h) => parsed.hostname.endsWith(h))) {
-      return new NextResponse(TRANSPARENT_PNG, {
-        headers: {
-          "Content-Type": "image/png",
-          "Access-Control-Allow-Origin": "*",
-        },
-      });
+    if (!ALLOWED_HOSTS.some((h) => parsed.hostname.endsWith(h))) {
+      return emptyWebpResponse();
     }
 
     const response = await fetch(url, {
@@ -44,31 +49,52 @@ export async function GET(req: NextRequest) {
     });
 
     if (!response.ok) {
-      return new NextResponse(TRANSPARENT_PNG, {
+      return emptyWebpResponse();
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    const arrayBuffer = await response.arrayBuffer();
+    const inputBuffer = Buffer.from(arrayBuffer);
+
+    const isAlreadyWebp =
+      contentType.toLowerCase().includes("image/webp") ||
+      parsed.pathname.toLowerCase().endsWith(".webp");
+
+    if (isAlreadyWebp) {
+      return new NextResponse(inputBuffer, {
         headers: {
-          "Content-Type": "image/png",
+          "Content-Type": "image/webp",
           "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, OPTIONS",
+          "Cache-Control": "public, max-age=604800, immutable",
         },
       });
     }
 
-    const contentType = response.headers.get("content-type") || "image/png";
-    const buffer = await response.arrayBuffer();
+    try {
+      const webpBuffer = await sharp(inputBuffer)
+        .webp({ quality: 90, alphaQuality: 100 })
+        .toBuffer();
 
-    return new NextResponse(buffer, {
-      headers: {
-        "Content-Type": contentType,
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, OPTIONS",
-        "Cache-Control": "public, max-age=604800, immutable",
-      },
-    });
+      return new NextResponse(new Uint8Array(webpBuffer), {
+        headers: {
+          "Content-Type": "image/webp",
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, OPTIONS",
+          "Cache-Control": "public, max-age=604800, immutable",
+        },
+      });
+    } catch {
+      return new NextResponse(inputBuffer, {
+        headers: {
+          "Content-Type": contentType || "image/png",
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, OPTIONS",
+          "Cache-Control": "public, max-age=604800, immutable",
+        },
+      });
+    }
   } catch {
-    return new NextResponse(TRANSPARENT_PNG, {
-      headers: {
-        "Content-Type": "image/png",
-        "Access-Control-Allow-Origin": "*",
-      },
-    });
+    return emptyWebpResponse();
   }
 }

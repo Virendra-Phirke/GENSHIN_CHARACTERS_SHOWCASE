@@ -293,7 +293,7 @@ export default function CharacterBuildPage({ uid, characterId }: Props) {
                 >
                   {character.element ? (
                     <Image
-                      src={`/images/elements/${character.element.toLowerCase()}.png`}
+                      src={`/images/elements/${character.element.toLowerCase()}.webp`}
                       alt={character.element}
                       width={22}
                       height={22}
