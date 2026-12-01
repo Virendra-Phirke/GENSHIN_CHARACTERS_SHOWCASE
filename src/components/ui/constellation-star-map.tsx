@@ -21,7 +21,7 @@ const STAR_COORDS = [
   { x: 92, y: 40 }, // C6
 ];
 
-export default function ConstellationStarMap({
+function ConstellationStarMap({
   constellations,
   elementColor = "#c8a96e",
   elementGlow = "rgba(200,169,110,0.4)",
@@ -182,3 +182,5 @@ export default function ConstellationStarMap({
     </div>
   );
 }
+
+export default React.memo(ConstellationStarMap);
