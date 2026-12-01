@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useRef, useEffect } from "react";
 import type { BuildStat } from "@/lib/types";
 
 interface StatRadarChartProps {
@@ -11,7 +11,7 @@ interface StatRadarChartProps {
 
 const RINGS = [0.25, 0.5, 0.75, 1];
 
-export default function StatRadarChart({
+function StatRadarChart({
   stats,
   elementColor = "#c8a96e",
   size = 280,
@@ -20,6 +20,13 @@ export default function StatRadarChart({
   const radius = size * 0.38;
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [mouseOffset, setMouseOffset] = useState<{ x: number; y: number } | null>(null);
+  const mouseRafRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (mouseRafRef.current) cancelAnimationFrame(mouseRafRef.current);
+    };
+  }, []);
 
   // Find combat stats
   const hpRaw = stats.find((s) => s.label === "HP")?.rawValue ?? 18000;
@@ -41,15 +48,26 @@ export default function StatRadarChart({
     ];
   }, [hpRaw, atkRaw, defRaw, crRaw, cdRaw, erRaw]);
 
-  // Handle mouse move inside SVG for dynamic repulsion effect
+  // Handle mouse move inside SVG for dynamic repulsion effect (RAF throttled)
   const handleSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left - center;
-    const y = e.clientY - rect.top - center;
-    setMouseOffset({ x, y });
+    if (mouseRafRef.current) return;
+    const svgEl = e.currentTarget;
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    mouseRafRef.current = requestAnimationFrame(() => {
+      mouseRafRef.current = 0;
+      const rect = svgEl.getBoundingClientRect();
+      const x = clientX - rect.left - center;
+      const y = clientY - rect.top - center;
+      setMouseOffset({ x, y });
+    });
   };
 
   const handleSvgMouseLeave = () => {
+    if (mouseRafRef.current) {
+      cancelAnimationFrame(mouseRafRef.current);
+      mouseRafRef.current = 0;
+    }
     setMouseOffset(null);
     setHoveredIdx(null);
   };
@@ -246,3 +264,5 @@ export default function StatRadarChart({
     </div>
   );
 }
+
+export default React.memo(StatRadarChart);
