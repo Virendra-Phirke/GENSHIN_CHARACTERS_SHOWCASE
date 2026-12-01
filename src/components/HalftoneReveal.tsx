@@ -465,7 +465,6 @@ const HalftoneReveal = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wakeRef = useRef<(() => void) | null>(null);
   const onErrorRef = useRef(onError);
-  onErrorRef.current = onError;
   const settings: Settings = {
     fit,
     mode: MODES[mode] ?? 0,
@@ -490,7 +489,12 @@ const HalftoneReveal = ({
     intro
   };
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+
+  useEffect(() => {
+    onErrorRef.current = onError;
+    settingsRef.current = settings;
+    wakeRef.current?.();
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -907,14 +911,6 @@ const HalftoneReveal = ({
       gl.deleteProgram(viewProgram);
     };
   }, [src]);
-
-  useEffect(() => {
-    wakeRef.current?.();
-  }, [
-    fit, mode, shape, cellSize, angle, dotScale, inkColor, accentColor,
-    paperColor, contrast, brightness, invert, roughness, misregistration,
-    revealRadius, softness, linger, reverse, wander, clickBurst, intro
-  ]);
 
   return (
     <div

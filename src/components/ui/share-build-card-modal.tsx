@@ -209,11 +209,6 @@ export default function ShareBuildCardModal({
   const [showPips, setShowPips] = useState(true);
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Lock body scroll
   useEffect(() => {
@@ -237,7 +232,7 @@ export default function ShareBuildCardModal({
     return () => window.removeEventListener("keydown", handleKey);
   }, [isOpen, onClose]);
 
-  if (!isOpen || !mounted) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
   const currentTheme = THEMES[themeKey];
   const splashSrc = toProxyUrl(character.image || character.imageFallback || "");

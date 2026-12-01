@@ -55,13 +55,8 @@ function ParallaxHeroArt({
   const sheenLayerRef = useRef<HTMLDivElement>(null);
   const tiltRafRef = useRef<number>(0);
   const [modalOpen, setModalOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [burstParticles, setBurstParticles] = useState<BurstParticle[]>([]);
   const previousCharIdRef = useRef(character.id);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // ---------------------------------------------------------------------------
   // FEATURE 2: Elemental Burst Particle Disintegration on Character Switch
@@ -383,7 +378,7 @@ function ParallaxHeroArt({
           FEATURE 3: Portaled Cinematic Viewport Fullscreen Spotlight Modal
           Portaled to document.body so it is NEVER clipped or displaced by parent transforms
          --------------------------------------------------------------------------- */}
-      {modalOpen && mounted && createPortal(
+      {modalOpen && typeof document !== "undefined" && createPortal(
         <div
           role="dialog"
           aria-modal="true"

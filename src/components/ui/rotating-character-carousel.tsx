@@ -38,6 +38,7 @@ export default function RotatingCharacterCarousel({
 
   // Initialize from localStorage if saved
   useEffect(() => {
+    let rafId = 0;
     try {
       localStorage.removeItem("genshin_carousel_custom_config_v1");
       localStorage.removeItem("genshin_carousel_custom_config_v2");
@@ -50,13 +51,16 @@ export default function RotatingCharacterCarousel({
         const parsed = JSON.parse(saved);
         if (parsed.autoplay === "none") parsed.autoplay = "drift";
         if (!parsed.speed || parsed.speed < 2) parsed.speed = 7;
-        requestAnimationFrame(() => {
+        rafId = requestAnimationFrame(() => {
           setConfig((prev) => ({ ...prev, ...parsed }));
         });
       }
     } catch {
       // Ignore parse errors
     }
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Save to localStorage when changed

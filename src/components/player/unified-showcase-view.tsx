@@ -278,7 +278,7 @@ export default function UnifiedShowcaseView({
         ),
       };
     });
-  }, [profile?.characters, activeCharacter?.id]);
+  }, [profile?.characters, activeCharacter?.id, activeCharacter?.element]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -357,9 +357,10 @@ export default function UnifiedShowcaseView({
 
   // Aggregate substat roll distribution summary (matching Akasha / Enka footer in reference image)
   const buildRollSummary = useMemo(() => {
-    if (!activeCharacter?.artifacts) return [];
+    const artifacts = activeCharacter?.artifacts;
+    if (!artifacts) return [];
     const map: Record<string, { label: string; value: number; isPercent: boolean; pips: number }> = {};
-    for (const art of activeCharacter.artifacts) {
+    for (const art of artifacts) {
       for (const sub of art.substats) {
         const isPercent = sub.value.includes("%");
         const num = parseFloat(sub.value.replace(/[%+,]/g, "")) || 0;
@@ -458,6 +459,10 @@ export default function UnifiedShowcaseView({
     failedSplash === activeCharacter?.image
       ? activeCharacter?.imageFallback
       : activeCharacter?.image || activeCharacter?.imageFallback;
+
+  const handleHeroImageError = useCallback(() => {
+    setFailedSplash(splashSrc ?? null);
+  }, [splashSrc]);
 
   const currentLoreQuote =
     activeCharacter && CHARACTER_LORE_QUOTES[activeCharacter.id]
@@ -647,7 +652,7 @@ export default function UnifiedShowcaseView({
               elementAccent={elementTheme.accent}
               elementGlow={elementTheme.glow}
               loreQuote={currentLoreQuote}
-              onImageError={() => setFailedSplash(splashSrc ?? null)}
+              onImageError={handleHeroImageError}
             />
 
             {/* Right: Identity, Constellations, Lore, and Quick Summary Bento */}
