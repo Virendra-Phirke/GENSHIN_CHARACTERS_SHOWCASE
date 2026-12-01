@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import { Sparkles } from "lucide-react";
 import { NumberTicker } from "@/components/ui/number-ticker";
 
@@ -9,7 +10,7 @@ interface CritRatioGaugeProps {
   critValue?: number; // e.g. 330.1
 }
 
-export default function CritRatioGauge({
+function CritRatioGauge({
   critRate,
   critDmg,
   critValue,
@@ -93,3 +94,5 @@ export default function CritRatioGauge({
     </div>
   );
 }
+
+export default React.memo(CritRatioGauge);
