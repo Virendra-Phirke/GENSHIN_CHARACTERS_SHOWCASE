@@ -643,7 +643,7 @@ const HalftoneReveal = ({
     const applyResize = () => {
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       state.width = width;
       state.height = height;
       state.dpr = dpr;
@@ -910,13 +910,17 @@ const HalftoneReveal = ({
 
   useEffect(() => {
     wakeRef.current?.();
-  });
+  }, [
+    fit, mode, shape, cellSize, angle, dotScale, inkColor, accentColor,
+    paperColor, contrast, brightness, invert, roughness, misregistration,
+    revealRadius, softness, linger, reverse, wander, clickBurst, intro
+  ]);
 
   return (
     <div
       ref={containerRef}
       className={['relative h-full w-full overflow-hidden', className].filter(Boolean).join(' ')}
-      style={style}
+      style={{ contain: 'strict', ...style }}
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" aria-hidden="true" />
     </div>

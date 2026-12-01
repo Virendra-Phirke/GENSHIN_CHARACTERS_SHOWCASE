@@ -39,7 +39,7 @@ const ELEMENT_PARTICLE_COLORS: Record<string, string[]> = {
   Dendro: ["#a8c878", "#84cc16", "#d9f99d", "#4ade80"],
 };
 
-export default function ParallaxHeroArt({
+function ParallaxHeroArt({
   character,
   splashSrc,
   elementAccent,
@@ -48,8 +48,12 @@ export default function ParallaxHeroArt({
   onImageError,
 }: ParallaxHeroArtProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [isHovered, setIsHovered] = useState(false);
+  const glowLayerRef = useRef<HTMLDivElement>(null);
+  const mandalaLayerRef = useRef<HTMLDivElement>(null);
+  const artFrameRef = useRef<HTMLDivElement>(null);
+  const particlesLayerRef = useRef<HTMLDivElement>(null);
+  const sheenLayerRef = useRef<HTMLDivElement>(null);
+  const tiltRafRef = useRef<number>(0);
   const [modalOpen, setModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [burstParticles, setBurstParticles] = useState<BurstParticle[]>([]);
@@ -118,25 +122,66 @@ export default function ParallaxHeroArt({
   }, [burstParticles.length]);
 
   // ---------------------------------------------------------------------------
-  // FEATURE 1: Mouse-Driven 3D Multi-Layer Parallax Artwork
+  // FEATURE 1: Mouse-Driven 3D Multi-Layer Parallax Artwork (Zero React Re-renders)
   // ---------------------------------------------------------------------------
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5; // -0.5 to 0.5
-    const y = (e.clientY - rect.top) / rect.height - 0.5; // -0.5 to 0.5
+  const applyParallaxTransforms = useCallback((tx: number, ty: number, hovered: boolean) => {
+    if (glowLayerRef.current) {
+      glowLayerRef.current.style.transform = `translate3d(${(tx * -0.8).toFixed(2)}px, ${(ty * 0.8).toFixed(2)}px, -60px) scale(1.12)`;
+    }
+    if (mandalaLayerRef.current) {
+      mandalaLayerRef.current.style.transform = `translate3d(${(tx * -0.5).toFixed(2)}px, ${(ty * 0.5).toFixed(2)}px, -30px) rotate(${(tx * 2).toFixed(2)}deg)`;
+    }
+    if (artFrameRef.current) {
+      artFrameRef.current.style.transform = tx === 0 && ty === 0
+        ? ""
+        : `perspective(1200px) rotateY(${tx.toFixed(2)}deg) rotateX(${ty.toFixed(2)}deg) translateZ(25px)`;
+    }
+    if (particlesLayerRef.current) {
+      particlesLayerRef.current.style.transform = tx === 0 && ty === 0
+        ? ""
+        : `translate3d(${(tx * 1.6).toFixed(2)}px, ${(ty * -1.6).toFixed(2)}px, 50px)`;
+    }
+    if (sheenLayerRef.current) {
+      if (hovered) {
+        sheenLayerRef.current.style.opacity = "0.22";
+        sheenLayerRef.current.style.background = `radial-gradient(circle at ${(50 + tx * 2).toFixed(1)}% ${(50 - ty * 2).toFixed(1)}%, rgba(255,255,255,0.7) 0%, transparent 60%)`;
+      } else {
+        sheenLayerRef.current.style.opacity = "0";
+      }
+    }
+  }, []);
 
-    setTilt({
-      x: x * 14,
-      y: -y * 14,
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!containerRef.current || tiltRafRef.current) return;
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    tiltRafRef.current = requestAnimationFrame(() => {
+      tiltRafRef.current = 0;
+      if (!containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const x = (clientX - rect.left) / rect.width - 0.5;
+      const y = (clientY - rect.top) / rect.height - 0.5;
+      applyParallaxTransforms(x * 14, -y * 14, true);
     });
   };
 
-  const handleMouseEnter = () => setIsHovered(true);
-  const handleMouseLeave = () => {
-    setIsHovered(false);
-    setTilt({ x: 0, y: 0 });
+  const handleMouseEnter = () => {
+    if (sheenLayerRef.current) sheenLayerRef.current.style.opacity = "0.22";
   };
+
+  const handleMouseLeave = () => {
+    if (tiltRafRef.current) {
+      cancelAnimationFrame(tiltRafRef.current);
+      tiltRafRef.current = 0;
+    }
+    applyParallaxTransforms(0, 0, false);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (tiltRafRef.current) cancelAnimationFrame(tiltRafRef.current);
+    };
+  }, []);
 
   // Keyboard shortcut to close modal
   useEffect(() => {
@@ -172,19 +217,21 @@ export default function ParallaxHeroArt({
       >
         {/* Layer 1 (Deep Background): Elemental Ambient Mandala & Radiant Aurora (zero blur filter) */}
         <div
+          ref={glowLayerRef}
           className="character-hero-ambient-glow pointer-events-none absolute inset-0 rounded-full transition-transform duration-500 ease-out opacity-55"
           style={{
             background: `radial-gradient(circle, ${elementGlow} 0%, transparent 66%)`,
-            transform: `translate3d(${tilt.x * -0.8}px, ${tilt.y * 0.8}px, -60px) scale(1.12)`,
+            transform: "translate3d(0px, 0px, -60px) scale(1.12)",
           }}
           aria-hidden="true"
         />
 
         {/* Ethereal Sacred Ring Mandala in background */}
         <div
+          ref={mandalaLayerRef}
           className="pointer-events-none absolute w-[380px] h-[380px] rounded-full border border-white/10 opacity-30 transition-transform duration-700 ease-out"
           style={{
-            transform: `translate3d(${tilt.x * -0.5}px, ${tilt.y * 0.5}px, -30px) rotate(${tilt.x * 2}deg)`,
+            transform: "translate3d(0px, 0px, -30px) rotate(0deg)",
             borderColor: `${elementAccent}40`,
           }}
         >
@@ -193,9 +240,9 @@ export default function ParallaxHeroArt({
 
         {/* Layer 2 (Middle Layer): High-Impact Character Splash Artwork with 3D Tilt & HalftoneReveal */}
         <div
+          ref={artFrameRef}
           className="character-hero-art-frame relative w-full transition-transform duration-200 ease-out cursor-pointer"
           style={{
-            transform: `perspective(1200px) rotateY(${tilt.x}deg) rotateX(${tilt.y}deg) translateZ(25px)`,
             transformStyle: "preserve-3d",
           }}
           onDoubleClick={() => setModalOpen(true)}
@@ -238,12 +285,10 @@ export default function ParallaxHeroArt({
 
           {/* Hover Glint Sheen across character */}
           <div
+            ref={sheenLayerRef}
             className="pointer-events-none absolute inset-0 transition-opacity duration-300"
             style={{
-              opacity: isHovered ? 0.22 : 0,
-              background: `radial-gradient(circle at ${50 + tilt.x * 2}% ${
-                50 - tilt.y * 2
-              }%, rgba(255,255,255,0.7) 0%, transparent 60%)`,
+              opacity: 0,
               mixBlendMode: "overlay",
             }}
           />
@@ -251,10 +296,8 @@ export default function ParallaxHeroArt({
 
         {/* Layer 3 (Foreground): Floating Elemental Particles & Living Ambiance */}
         <div
+          ref={particlesLayerRef}
           className="pointer-events-none absolute inset-0 overflow-hidden"
-          style={{
-            transform: `translate3d(${tilt.x * 1.6}px, ${tilt.y * -1.6}px, 50px)`,
-          }}
         >
           {/* Subtle orbiting stardust sparks */}
           <span
@@ -431,3 +474,5 @@ export default function ParallaxHeroArt({
     </>
   );
 }
+
+export default React.memo(ParallaxHeroArt);
