@@ -544,18 +544,20 @@ export default function CelestialBackground({
               break;
           }
         } else {
-          // Ambient soft glowing stardust mote
-          ctx.save();
-          ctx.globalAlpha = currentAlpha * 0.85;
+          // Ambient soft glowing stardust mote (no expensive shadowBlur)
+          ctx.globalAlpha = currentAlpha * 0.22;
           ctx.fillStyle = p.color;
-          ctx.shadowColor = palette.glow;
-          ctx.shadowBlur = 6 * dpr;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalAlpha = currentAlpha * 0.85;
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
-          ctx.restore();
         }
       }
+      ctx.globalAlpha = 1;
 
       animId = requestAnimationFrame(render);
     };
@@ -585,6 +587,7 @@ export default function CelestialBackground({
     <canvas
       ref={canvasRef}
       className="celestial-canvas pointer-events-none fixed inset-0 z-0 h-full w-full"
+      style={{ transform: "translateZ(0)", willChange: "transform", contain: "strict" }}
       aria-hidden="true"
     />
   );
