@@ -24,11 +24,16 @@ import StatRadarChart from "@/components/ui/stat-radar-chart";
 import ConstellationStarMap from "@/components/ui/constellation-star-map";
 import ArtifactRollInspector from "@/components/ui/artifact-roll-inspector";
 import ParallaxHeroArt from "@/components/ui/parallax-hero-art";
-import ShareBuildCardModal from "@/components/ui/share-build-card-modal";
+import dynamic from "next/dynamic";
 import GlowCursor from "@/components/GlowCursor";
 import Dock from "@/components/Dock";
 import TechText from "@/components/TechText";
 import { NumberTicker, SmartNumberTicker } from "@/components/ui/number-ticker";
+
+const ShareBuildCardModal = dynamic(
+  () => import("@/components/ui/share-build-card-modal"),
+  { ssr: false }
+);
 
 // ---------------------------------------------------------------------------
 // FEATURE 5: Fluid Inertia Smooth Scroll with Dynamic Velocity Tilt (Zero React Re-renders)
@@ -1252,14 +1257,16 @@ export default function UnifiedShowcaseView({
         </div>
       </main>
 
-      {/* Feature 20: One-Click Share Build Card Snapshot Modal */}
-      <ShareBuildCardModal
-        character={activeCharacter}
-        profile={profile}
-        elementAccent={elementTheme.accent}
-        isOpen={shareModalOpen}
-        onClose={() => setShareModalOpen(false)}
-      />
+      {/* Feature 20: One-Click Share Build Card Snapshot Modal (Lazy-loaded on open) */}
+      {shareModalOpen && (
+        <ShareBuildCardModal
+          character={activeCharacter}
+          profile={profile}
+          elementAccent={elementTheme.accent}
+          isOpen={shareModalOpen}
+          onClose={() => setShareModalOpen(false)}
+        />
+      )}
 
       {/* React Bits Glow Cursor with Dynamic Elemental Color & Burst */}
       <GlowCursor
