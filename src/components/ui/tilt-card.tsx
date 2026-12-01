@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState, useEffect, useCallback } from "react";
+import React, { useRef, useEffect, useCallback } from "react";
 
 interface TiltCardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
@@ -16,74 +16,146 @@ export default function TiltCard({
   maxTilt = 8,
   holographic = false,
   attractRadius = 0,
+  style,
   ...props
 }: TiltCardProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [glint, setGlint] = useState({ x: 50, y: 50, opacity: 0 });
-  const [hovering, setHovering] = useState(false);
-  const [foilPos, setFoilPos] = useState({ x: 50, y: 50 });
+  const glintRef = useRef<HTMLDivElement | null>(null);
+  const foil1Ref = useRef<HTMLDivElement | null>(null);
+  const foil2Ref = useRef<HTMLDivElement | null>(null);
+  const foil3Ref = useRef<HTMLDivElement | null>(null);
+  const hoveringRef = useRef(false);
+  const activeTiltRef = useRef(false);
   const attractFrameRef = useRef<number>(0);
 
+  const applyTilt = useCallback((rx: number, ry: number, px?: number, py?: number, hovered?: boolean) => {
+    const el = cardRef.current;
+    if (!el) return;
+
+    if (rx === 0 && ry === 0 && !hovered) {
+      if (activeTiltRef.current) {
+        el.style.transform = "";
+        activeTiltRef.current = false;
+      }
+    } else {
+      el.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      activeTiltRef.current = true;
+    }
+
+    if (glintRef.current) {
+      if (hovered && px !== undefined && py !== undefined) {
+        glintRef.current.style.opacity = "0.18";
+        glintRef.current.style.background = `radial-gradient(circle at ${px.toFixed(1)}% ${py.toFixed(1)}%, rgba(255, 255, 255, 0.45), transparent 60%)`;
+      } else {
+        glintRef.current.style.opacity = "0";
+      }
+    }
+
+    if (holographic && foil1Ref.current && foil2Ref.current && foil3Ref.current) {
+      if (hovered && px !== undefined && py !== undefined) {
+        const hueRotate = ry * 18;
+        const foilAngle = 115 + ry * 4 + rx * 2;
+        foil1Ref.current.style.opacity = "0.42";
+        foil1Ref.current.style.background = `linear-gradient(${foilAngle.toFixed(1)}deg,
+          transparent 10%,
+          rgba(255, 0, 128, 0.25) 25%,
+          rgba(0, 230, 255, 0.28) 42%,
+          rgba(140, 255, 100, 0.22) 58%,
+          rgba(255, 200, 0, 0.25) 74%,
+          transparent 90%)`;
+        foil1Ref.current.style.filter = `hue-rotate(${hueRotate.toFixed(1)}deg) saturate(2)`;
+
+        foil2Ref.current.style.opacity = "0.3";
+        foil2Ref.current.style.background = `radial-gradient(ellipse at ${px.toFixed(1)}% ${py.toFixed(1)}%,
+          rgba(255,255,255,0.18) 0%,
+          rgba(100,200,255,0.15) 20%,
+          rgba(255,100,200,0.12) 40%,
+          transparent 65%)`;
+
+        foil3Ref.current.style.opacity = "0.18";
+        foil3Ref.current.style.background = `conic-gradient(from ${foilAngle.toFixed(1)}deg at ${px.toFixed(1)}% ${py.toFixed(1)}%,
+          transparent 0deg,
+          rgba(255,255,255,0.3) 30deg,
+          transparent 60deg,
+          rgba(100,200,255,0.2) 120deg,
+          transparent 150deg,
+          rgba(255,100,200,0.2) 210deg,
+          transparent 240deg,
+          rgba(255,220,100,0.2) 300deg,
+          transparent 330deg)`;
+      } else {
+        foil1Ref.current.style.opacity = "0";
+        foil2Ref.current.style.opacity = "0";
+        foil3Ref.current.style.opacity = "0";
+      }
+    }
+  }, [holographic]);
+
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     const centerX = rect.width / 2;
     const centerY = rect.height / 2;
     const rotateX = ((y - centerY) / centerY) * -maxTilt;
     const rotateY = ((x - centerX) / centerX) * maxTilt;
-    setTilt({ x: rotateX, y: rotateY });
-    setGlint({ x: (x / rect.width) * 100, y: (y / rect.height) * 100, opacity: 0.18 });
-    setFoilPos({ x: (x / rect.width) * 100, y: (y / rect.height) * 100 });
-    setHovering(true);
+    hoveringRef.current = true;
+    applyTilt(rotateX, rotateY, (x / rect.width) * 100, (y / rect.height) * 100, true);
   };
 
   const handleMouseLeave = () => {
-    setTilt({ x: 0, y: 0 });
-    setGlint((prev) => ({ ...prev, opacity: 0 }));
-    setHovering(false);
+    hoveringRef.current = false;
+    applyTilt(0, 0, undefined, undefined, false);
   };
 
-  // #8: Proximity gravity tilt — passive global mousemove listener
-  const handleGlobalMove = useCallback(
-    (e: MouseEvent) => {
-      if (!cardRef.current || hovering || attractRadius <= 0) return;
-      cancelAnimationFrame(attractFrameRef.current);
-      attractFrameRef.current = requestAnimationFrame(() => {
-        if (!cardRef.current) return;
-        const rect = cardRef.current.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const dx = e.clientX - cx;
-        const dy = e.clientY - cy;
-        const dist = Math.hypot(dx, dy);
-        if (dist < attractRadius && dist > 0) {
-          const strength = (1 - dist / attractRadius) * 0.4; // max 40% of maxTilt
-          const rotateX = (-dy / attractRadius) * maxTilt * strength;
-          const rotateY = (dx / attractRadius) * maxTilt * strength;
-          setTilt({ x: rotateX, y: rotateY });
-        } else {
-          setTilt({ x: 0, y: 0 });
-        }
-      });
-    },
-    [hovering, attractRadius, maxTilt]
-  );
-
+  // #8: Proximity gravity tilt — zero-React-render RAF listener
   useEffect(() => {
     if (attractRadius <= 0) return;
+
+    const handleGlobalMove = (e: MouseEvent) => {
+      if (!cardRef.current || hoveringRef.current) return;
+      if (attractFrameRef.current) return;
+      const clientX = e.clientX;
+      const clientY = e.clientY;
+      attractFrameRef.current = requestAnimationFrame(() => {
+        attractFrameRef.current = 0;
+        const el = cardRef.current;
+        if (!el || hoveringRef.current) return;
+        const rect = el.getBoundingClientRect();
+        // Fast bounding reject before Math.hypot
+        if (
+          clientX < rect.left - attractRadius ||
+          clientX > rect.right + attractRadius ||
+          clientY < rect.top - attractRadius ||
+          clientY > rect.bottom + attractRadius
+        ) {
+          if (activeTiltRef.current) applyTilt(0, 0, undefined, undefined, false);
+          return;
+        }
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < attractRadius && dist > 0) {
+          const strength = (1 - dist / attractRadius) * 0.4;
+          const rotateX = (-dy / attractRadius) * maxTilt * strength;
+          const rotateY = (dx / attractRadius) * maxTilt * strength;
+          applyTilt(rotateX, rotateY, undefined, undefined, false);
+        } else if (activeTiltRef.current) {
+          applyTilt(0, 0, undefined, undefined, false);
+        }
+      });
+    };
+
     window.addEventListener("mousemove", handleGlobalMove, { passive: true });
     return () => {
       window.removeEventListener("mousemove", handleGlobalMove);
-      cancelAnimationFrame(attractFrameRef.current);
+      if (attractFrameRef.current) cancelAnimationFrame(attractFrameRef.current);
     };
-  }, [handleGlobalMove, attractRadius]);
-
-  // Hue rotation driven by tilt for holographic foil
-  const hueRotate = tilt.y * 18;
-  const foilAngle = 115 + tilt.y * 4 + tilt.x * 2;
+  }, [attractRadius, maxTilt, applyTilt]);
 
   return (
     <div
@@ -92,8 +164,8 @@ export default function TiltCard({
       onMouseLeave={handleMouseLeave}
       className={`tilt-card-wrapper relative transition-transform duration-200 ease-out ${className}`}
       style={{
-        perspective: "1000px",
-        transform: `perspective(1000px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
+        contain: "layout style",
+        ...style,
       }}
       {...props}
     >
@@ -101,65 +173,28 @@ export default function TiltCard({
 
       {/* Dynamic Cursor Light Glint Sheen */}
       <div
+        ref={glintRef}
         className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] transition-opacity duration-300"
-        style={{
-          opacity: glint.opacity,
-          background: `radial-gradient(circle at ${glint.x}% ${glint.y}%, rgba(255, 255, 255, 0.45), transparent 60%)`,
-        }}
+        style={{ opacity: 0 }}
       />
 
       {/* #9: Akasha Holographic Foil Shader — multi-layer, hue-reactive */}
       {holographic && (
         <>
-          {/* Layer 1: Moving angular foil */}
           <div
+            ref={foil1Ref}
             className="pointer-events-none absolute inset-0 z-20 rounded-[inherit] overflow-hidden"
-            style={{
-              opacity: hovering ? 0.42 : 0,
-              transition: "opacity 300ms ease",
-              background: `linear-gradient(${foilAngle}deg,
-                transparent 10%,
-                rgba(255, 0, 128, 0.25) 25%,
-                rgba(0, 230, 255, 0.28) 42%,
-                rgba(140, 255, 100, 0.22) 58%,
-                rgba(255, 200, 0, 0.25) 74%,
-                transparent 90%)`,
-              mixBlendMode: "color-dodge",
-              filter: `hue-rotate(${hueRotate}deg) saturate(2)`,
-            }}
+            style={{ opacity: 0, transition: "opacity 300ms ease", mixBlendMode: "color-dodge" }}
           />
-          {/* Layer 2: Radial oil-slick from cursor position */}
           <div
+            ref={foil2Ref}
             className="pointer-events-none absolute inset-0 z-21 rounded-[inherit] overflow-hidden"
-            style={{
-              opacity: hovering ? 0.3 : 0,
-              transition: "opacity 300ms ease",
-              background: `radial-gradient(ellipse at ${foilPos.x}% ${foilPos.y}%,
-                rgba(255,255,255,0.18) 0%,
-                rgba(100,200,255,0.15) 20%,
-                rgba(255,100,200,0.12) 40%,
-                transparent 65%)`,
-              mixBlendMode: "screen",
-            }}
+            style={{ opacity: 0, transition: "opacity 300ms ease", mixBlendMode: "screen" }}
           />
-          {/* Layer 3: Conic shimmer sweep */}
           <div
+            ref={foil3Ref}
             className="pointer-events-none absolute inset-0 z-22 rounded-[inherit] overflow-hidden"
-            style={{
-              opacity: hovering ? 0.18 : 0,
-              transition: "opacity 400ms ease",
-              background: `conic-gradient(from ${foilAngle}deg at ${foilPos.x}% ${foilPos.y}%,
-                transparent 0deg,
-                rgba(255,255,255,0.3) 30deg,
-                transparent 60deg,
-                rgba(100,200,255,0.2) 120deg,
-                transparent 150deg,
-                rgba(255,100,200,0.2) 210deg,
-                transparent 240deg,
-                rgba(255,220,100,0.2) 300deg,
-                transparent 330deg)`,
-              mixBlendMode: "screen",
-            }}
+            style={{ opacity: 0, transition: "opacity 400ms ease", mixBlendMode: "screen" }}
           />
         </>
       )}

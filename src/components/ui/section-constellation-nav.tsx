@@ -30,23 +30,38 @@ export default function SectionConstellationNav({
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
 
   useEffect(() => {
-    const handleScroll = () => {
-      const scrollY = window.scrollY + window.innerHeight * 0.35;
-      for (let i = SECTIONS.length - 1; i >= 0; i--) {
-        const el = document.getElementById(SECTIONS[i].id);
-        if (el) {
-          const top = el.offsetTop;
-          if (scrollY >= top) {
-            setActiveSection(SECTIONS[i].id);
+    const elements = SECTIONS.map((s) => document.getElementById(s.id)).filter(
+      (el): el is HTMLElement => el !== null
+    );
+    if (!elements.length) return;
+
+    const visibleSet = new Set<string>();
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            visibleSet.add(entry.target.id);
+          } else {
+            visibleSet.delete(entry.target.id);
+          }
+        }
+        // Pick the bottom-most visible section in document order
+        for (let i = SECTIONS.length - 1; i >= 0; i--) {
+          if (visibleSet.has(SECTIONS[i].id)) {
+            setActiveSection((prev) => (prev === SECTIONS[i].id ? prev : SECTIONS[i].id));
             break;
           }
         }
+      },
+      {
+        rootMargin: "-25% 0px -55% 0px",
+        threshold: 0,
       }
-    };
+    );
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener("scroll", handleScroll);
+    for (const el of elements) observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   const scrollTo = (id: string) => {
@@ -131,7 +146,7 @@ export default function SectionConstellationNav({
               {/* Floating Tooltip Label on Hover / Active */}
               {(isHovered || isActive) && (
                 <div
-                  className="absolute left-9 whitespace-nowrap px-2.5 py-1 rounded-md bg-[#10141f]/95 border border-white/10 text-xs font-medium text-[#edf0f7] shadow-[0_4px_16px_rgba(0,0,0,0.7)] backdrop-blur-md pointer-events-none animate-in fade-in zoom-in-95 duration-150"
+                  className="absolute left-9 whitespace-nowrap px-2.5 py-1 rounded-md bg-[#10141f]/95 border border-white/10 text-xs font-medium text-[#edf0f7] shadow-[0_4px_16px_rgba(0,0,0,0.7)] pointer-events-none animate-in fade-in zoom-in-95 duration-150"
                   style={{
                     borderColor: isActive ? `${elementColor}60` : undefined,
                   }}
