@@ -29,14 +29,14 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={cn("font-sans", geist.variable)}>
+    <html lang="en" className={cn("font-sans", geist.variable)} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://static.nanoka.cc" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://static.nanoka.cc" />
         <link rel="preconnect" href="https://enka.network" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://enka.network" />
       </head>
-      <body>{children}</body>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }
