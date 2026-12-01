@@ -30,6 +30,12 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={cn("font-sans", geist.variable)}>
+      <head>
+        <link rel="preconnect" href="https://static.nanoka.cc" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://static.nanoka.cc" />
+        <link rel="preconnect" href="https://enka.network" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://enka.network" />
+      </head>
       <body>{children}</body>
     </html>
   );

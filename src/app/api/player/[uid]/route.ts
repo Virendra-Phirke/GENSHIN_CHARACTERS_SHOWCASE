@@ -495,8 +495,96 @@ async function normalizeCharacter(character: EnkaCharacter, textMap: TextMap, re
 }
 
 const cache = new Map<string, { expiresAt: number; data: PlayerShowcase }>();
+const inFlightRequests = new Map<string, Promise<PlayerShowcase>>();
 const CACHE_FALLBACK_SECONDS = 60;
 const MAX_CACHE_SECONDS = 60 * 60;
+
+class ShowcaseHttpError extends Error {
+  status: number;
+  code: string;
+  constructor(message: string, status: number, code: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function fetchAndNormalizeShowcase(uid: string): Promise<{ payload: PlayerShowcase; ttl: number }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 9000);
+
+  try {
+    const response = await fetch(`https://enka.network/api/uid/${uid}?x=1`, {
+      headers: { Accept: "application/json", "User-Agent": "AstraGenshinShowcase/0.1 (public showcase viewer)" },
+      signal: controller.signal,
+      cache: "no-store",
+    });
+
+    if (response.status === 404) {
+      throw new ShowcaseHttpError(
+        "This profile is unavailable. Check the UID and make sure the in-game character showcase is public.",
+        404,
+        "PROFILE_UNAVAILABLE",
+      );
+    }
+    if (response.status === 429) {
+      throw new ShowcaseHttpError(
+        "The showcase service is receiving too many requests. Please wait before trying again.",
+        429,
+        "RATE_LIMITED",
+      );
+    }
+    if (!response.ok) {
+      throw new ShowcaseHttpError(
+        "The showcase service is temporarily unavailable. Please try again later.",
+        502,
+        "UPSTREAM_ERROR",
+      );
+    }
+
+    const raw = (await response.json()) as EnkaResponse;
+    if (!raw || typeof raw !== "object" || !raw.playerInfo) {
+      throw new ShowcaseHttpError(
+        "The showcase response was incomplete. Please try again later.",
+        502,
+        "INVALID_RESPONSE",
+      );
+    }
+
+    const [textMap, relicStore] = await Promise.all([
+      getEnglishTextMap().catch(() => ({} as TextMap)),
+      getRelicStore().catch(() => ({} as EnkaRelicStore)),
+    ]);
+    const normalizedCharacters = await Promise.all(
+      (raw.avatarInfoList ?? []).map((character) => normalizeCharacter(character, textMap, relicStore)),
+    );
+    const characters = normalizedCharacters.filter((character): character is ShowcaseCharacter => character !== null);
+
+    if (!characters.length) {
+      throw new ShowcaseHttpError(
+        "No public showcase characters were found. Add characters to your in-game showcase and try again.",
+        404,
+        "EMPTY_SHOWCASE",
+      );
+    }
+
+    const payload: PlayerShowcase = {
+      uid,
+      nickname: raw.playerInfo.nickname,
+      adventureRank: readNumber(raw.playerInfo.level),
+      worldLevel: readNumber(raw.playerInfo.worldLevel),
+      signature: raw.playerInfo.signature,
+      characters,
+      fetchedAt: new Date().toISOString(),
+    };
+
+    const ttl = Math.min(Math.max(readNumber(raw.ttl) ?? CACHE_FALLBACK_SECONDS, 15), MAX_CACHE_SECONDS);
+    cache.set(uid, { data: payload, expiresAt: Date.now() + ttl * 1000 });
+    return { payload, ttl };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 export async function GET(_request: Request, { params }: { params: Promise<{ uid: string }> }) {
   const { uid } = await params;
@@ -513,89 +601,40 @@ export async function GET(_request: Request, { params }: { params: Promise<{ uid
   const cached = cache.get(uid);
   if (cached && cached.expiresAt > Date.now()) {
     return NextResponse.json(cached.data, {
-      headers: { "Cache-Control": "private, max-age=30", "X-Showcase-Cache": "HIT" },
+      headers: {
+        "Cache-Control": "public, s-maxage=30, max-age=30, stale-while-revalidate=120",
+        "X-Showcase-Cache": "HIT",
+      },
     });
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 9000);
+  let promise = inFlightRequests.get(uid);
+  let ttl = CACHE_FALLBACK_SECONDS;
+
+  if (!promise) {
+    const task = fetchAndNormalizeShowcase(uid).then((res) => {
+      ttl = res.ttl;
+      return res.payload;
+    });
+    inFlightRequests.set(uid, task);
+    promise = task.finally(() => {
+      inFlightRequests.delete(uid);
+    });
+  }
 
   try {
-    const response = await fetch(`https://enka.network/api/uid/${uid}?x=1`, {
-      headers: { Accept: "application/json", "User-Agent": "AstraGenshinShowcase/0.1 (public showcase viewer)" },
-      signal: controller.signal,
-      cache: "no-store",
-    });
-
-    if (response.status === 404) {
-      return NextResponse.json(
-        {
-          error: "This profile is unavailable. Check the UID and make sure the in-game character showcase is public.",
-          code: "PROFILE_UNAVAILABLE",
-        },
-        { status: 404 },
-      );
-    }
-    if (response.status === 429) {
-      return NextResponse.json(
-        {
-          error: "The showcase service is receiving too many requests. Please wait before trying again.",
-          code: "RATE_LIMITED",
-        },
-        { status: 429 },
-      );
-    }
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: "The showcase service is temporarily unavailable. Please try again later.", code: "UPSTREAM_ERROR" },
-        { status: 502 },
-      );
-    }
-
-    const raw = (await response.json()) as EnkaResponse;
-    if (!raw || typeof raw !== "object" || !raw.playerInfo) {
-      return NextResponse.json(
-        { error: "The showcase response was incomplete. Please try again later.", code: "INVALID_RESPONSE" },
-        { status: 502 },
-      );
-    }
-
-    const [textMap, relicStore] = await Promise.all([
-      getEnglishTextMap().catch(() => ({} as TextMap)),
-      getRelicStore().catch(() => ({} as EnkaRelicStore)),
-    ]);
-    const normalizedCharacters = await Promise.all(
-      (raw.avatarInfoList ?? []).map((character) => normalizeCharacter(character, textMap, relicStore)),
-    );
-    const characters = normalizedCharacters.filter((character): character is ShowcaseCharacter => character !== null);
-
-    if (!characters.length) {
-      return NextResponse.json(
-        {
-          error: "No public showcase characters were found. Add characters to your in-game showcase and try again.",
-          code: "EMPTY_SHOWCASE",
-        },
-        { status: 404 },
-      );
-    }
-
-    const payload: PlayerShowcase = {
-      uid,
-      nickname: raw.playerInfo.nickname,
-      adventureRank: readNumber(raw.playerInfo.level),
-      worldLevel: readNumber(raw.playerInfo.worldLevel),
-      signature: raw.playerInfo.signature,
-      characters,
-      fetchedAt: new Date().toISOString(),
-    };
-
-    const ttl = Math.min(Math.max(readNumber(raw.ttl) ?? CACHE_FALLBACK_SECONDS, 15), MAX_CACHE_SECONDS);
-    cache.set(uid, { data: payload, expiresAt: Date.now() + ttl * 1000 });
-
+    const payload = await promise;
     return NextResponse.json(payload, {
-      headers: { "Cache-Control": "private, max-age=30", "X-Showcase-Cache": "MISS", "X-Upstream-TTL": String(ttl) },
+      headers: {
+        "Cache-Control": "public, s-maxage=30, max-age=30, stale-while-revalidate=120",
+        "X-Showcase-Cache": "MISS",
+        "X-Upstream-TTL": String(ttl),
+      },
     });
   } catch (error) {
+    if (error instanceof ShowcaseHttpError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     const timedOut = error instanceof Error && error.name === "AbortError";
     return NextResponse.json(
       {
@@ -606,7 +645,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ uid
       },
       { status: 502 },
     );
-  } finally {
-    clearTimeout(timeout);
   }
 }
