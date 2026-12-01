@@ -31,45 +31,61 @@ import TechText from "@/components/TechText";
 import { NumberTicker, SmartNumberTicker } from "@/components/ui/number-ticker";
 
 // ---------------------------------------------------------------------------
-// FEATURE 5: Fluid Inertia Smooth Scroll with Dynamic Velocity Tilt
+// FEATURE 5: Fluid Inertia Smooth Scroll with Dynamic Velocity Tilt (Zero React Re-renders)
 // ---------------------------------------------------------------------------
-function useScrollVelocity() {
-  const [velocityTilt, setVelocityTilt] = useState(0);
-
+function useScrollVelocityTilt(targetRef: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
     let lastY = window.scrollY;
     let lastTime = performance.now();
-    let animId: number;
+    let currentTilt = 0;
+    let targetTilt = 0;
+    let animId = 0;
+
+    const tick = () => {
+      animId = 0;
+      targetTilt *= 0.82;
+      currentTilt += (targetTilt - currentTilt) * 0.35;
+
+      const el = targetRef.current;
+      if (el) {
+        if (Math.abs(currentTilt) < 0.03 && Math.abs(targetTilt) < 0.03) {
+          currentTilt = 0;
+          targetTilt = 0;
+          if (el.style.transform) {
+            el.style.transform = "";
+          }
+          return;
+        }
+        el.style.transform = `perspective(1200px) rotateX(${currentTilt.toFixed(3)}deg)`;
+      }
+
+      animId = requestAnimationFrame(tick);
+    };
 
     const handleScroll = () => {
       const now = performance.now();
       const currentY = window.scrollY;
       const dt = Math.max(now - lastTime, 8);
       const dy = currentY - lastY;
-      const v = (dy / dt) * 16; // velocity px/frame
+      const v = (dy / dt) * 16;
 
-      // Tilt angle clamped between -2.2deg and +2.2deg
-      const targetTilt = Math.min(Math.max(v * -0.15, -2.2), 2.2);
-      setVelocityTilt(targetTilt);
-
+      targetTilt = Math.min(Math.max(v * -0.14, -2.0), 2.0);
       lastY = currentY;
       lastTime = now;
 
-      // Spring back to 0
-      cancelAnimationFrame(animId);
-      animId = requestAnimationFrame(() => {
-        setVelocityTilt((prev) => prev * 0.82);
-      });
+      if (!animId) {
+        animId = requestAnimationFrame(tick);
+      }
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", handleScroll);
-      cancelAnimationFrame(animId);
+      if (animId) cancelAnimationFrame(animId);
     };
-  }, []);
-
-  return velocityTilt;
+  }, [targetRef]);
 }
 
 // ---------------------------------------------------------------------------
@@ -200,7 +216,8 @@ export default function UnifiedShowcaseView({
   const [attempt, setAttempt] = useState(0);
 
   // Creative UI State
-  const velocityTilt = useScrollVelocity(); // Feature 5
+  const buildDetailsGridRef = useRef<HTMLDivElement | null>(null);
+  useScrollVelocityTilt(buildDetailsGridRef); // Feature 5 (ref-driven, zero re-renders)
   const [shareModalOpen, setShareModalOpen] = useState(false); // Feature 20
   const [isResonanceActive, setIsResonanceActive] = useState(false); // Feature 15
   const [hoveredSetBonus, setHoveredSetBonus] = useState<string | null>(null); // Feature 10
@@ -489,27 +506,29 @@ export default function UnifiedShowcaseView({
       {/* Dynamic Celestial Stardust Canvas */}
       <CelestialBackground elementAccent={elementTheme.accent} element={activeCharacter.element} />
 
-      {/* #2: Liquid Elemental Ink Morph — dual aurora cross-fade */}
+      {/* #2: Liquid Elemental Ink Morph — GPU-friendly gradient aurora (no heavy fixed blur shader) */}
       <div
-        className="pointer-events-none fixed inset-x-0 top-0 h-[480px] opacity-25 blur-[120px]"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[520px] opacity-22"
         style={{
-          background: `radial-gradient(circle at 50% 0%, ${elementTheme.accent}, transparent 75%)`,
+          background: `radial-gradient(ellipse 75% 85% at 50% 0%, ${elementTheme.accent}66 0%, ${elementTheme.glow} 38%, transparent 72%)`,
+          transform: "translateZ(0)",
           transition: "background 1200ms cubic-bezier(0.4, 0, 0.2, 1)",
         }}
       />
       {/* Ink turbulence layer */}
       <div
-        className="pointer-events-none fixed inset-x-0 top-0 h-[520px] opacity-10"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[460px] opacity-12"
         style={{
-          background: `radial-gradient(ellipse at 30% 0%, ${elementTheme.accent}88, transparent 50%), radial-gradient(ellipse at 70% 0%, ${elementTheme.glow}, transparent 50%)`,
+          background: `radial-gradient(ellipse 45% 70% at 30% 0%, ${elementTheme.accent}55, transparent 68%), radial-gradient(ellipse 45% 70% at 70% 0%, ${elementTheme.glow}, transparent 68%)`,
+          transform: "translateZ(0)",
+          willChange: "transform, opacity",
           transition: "background 1600ms cubic-bezier(0.25, 0, 0, 1)",
-          filter: "blur(40px)",
           animation: "auroraWave 8s ease-in-out infinite alternate",
         }}
       />
 
       {/* Showcase Top Bar */}
-      <header className="profile-topbar relative z-20 max-w-[1440px] mx-auto px-4 sm:px-8 h-20 flex items-center justify-between border-b border-white/10 backdrop-blur-sm">
+      <header className="profile-topbar relative z-20 max-w-[1440px] mx-auto px-4 sm:px-8 h-20 flex items-center justify-between border-b border-white/10">
         <Link href="/" className="brand flex items-center gap-3" aria-label="Astra Home">
           <div className="brand-mark w-6 h-6 border border-[#c8a96e] rotate-45 grid place-items-center">
             <span className="w-2 h-2 bg-[#c8a96e]" />
@@ -820,12 +839,8 @@ export default function UnifiedShowcaseView({
 
             {/* Feature 5: Fluid Inertia Scroll with Dynamic Velocity Tilt */}
             <div
+              ref={buildDetailsGridRef}
               className="build-details-grid"
-              style={{
-                perspective: "1200px",
-                transform: `rotateX(${velocityTilt}deg)`,
-                transition: "transform 0.15s ease-out",
-              }}
             >
               {/* 1. Combat Attributes & Stat Radar Panel */}
               <section id="section-combat" className="build-panel combat-panel">
