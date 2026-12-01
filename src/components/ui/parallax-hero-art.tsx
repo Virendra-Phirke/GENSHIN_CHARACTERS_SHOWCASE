@@ -5,6 +5,7 @@ import React, { useRef, useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Maximize2, X } from "lucide-react";
 import type { ShowcaseCharacter } from "@/lib/types";
+import HalftoneReveal from "@/components/HalftoneReveal";
 
 interface ParallaxHeroArtProps {
   character: ShowcaseCharacter;
@@ -190,29 +191,44 @@ export default function ParallaxHeroArt({
           <div className="absolute inset-4 rounded-full border border-dashed border-white/15" />
         </div>
 
-        {/* Layer 2 (Middle Layer): High-Impact Character Splash Artwork with 3D Tilt */}
+        {/* Layer 2 (Middle Layer): High-Impact Character Splash Artwork with 3D Tilt & HalftoneReveal */}
         <div
           className="character-hero-art-frame relative w-full transition-transform duration-200 ease-out cursor-pointer"
           style={{
             transform: `perspective(1200px) rotateY(${tilt.x}deg) rotateX(${tilt.y}deg) translateZ(25px)`,
             transformStyle: "preserve-3d",
           }}
-          onClick={() => setModalOpen(true)}
+          onDoubleClick={() => setModalOpen(true)}
         >
           {splashSrc ? (
-            <Image
-              src={splashSrc}
-              alt={character.name}
-              fill
-              priority
-              unoptimized
-              sizes="(max-width: 900px) 100vw, 55vw"
-              quality={95}
-              className="object-contain transition-all duration-300"
-              style={{
-                filter: `drop-shadow(0 0 32px ${elementGlow}) drop-shadow(0 24px 48px rgba(0,0,0,0.65)) brightness(1.08) saturate(1.1)`,
-              }}
+            <HalftoneReveal
+              key={splashSrc}
+              src={
+                splashSrc.startsWith("http")
+                  ? `/api/proxy-image?url=${encodeURIComponent(splashSrc)}`
+                  : splashSrc
+              }
+              fit="contain"
+              mode="color"
+              shape="dot"
+              cellSize={5}
+              dotScale={1.08}
+              inkColor={elementAccent}
+              accentColor={elementAccent}
+              paperColor="transparent"
+              contrast={1.12}
+              brightness={0.04}
+              revealRadius={185}
+              softness={0.65}
+              linger={1.6}
+              wander={true}
+              clickBurst={true}
+              intro={true}
               onError={onImageError}
+              className="w-full h-full"
+              style={{
+                filter: `drop-shadow(0 0 32px ${elementGlow}) drop-shadow(0 24px 48px rgba(0,0,0,0.65))`,
+              }}
             />
           ) : (
             <span className="character-tile-placeholder" aria-hidden="true">

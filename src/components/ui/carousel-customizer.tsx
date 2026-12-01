@@ -43,7 +43,7 @@ export const DEFAULT_CAROUSEL_CONFIG: CarouselCustomConfig = {
   autoplay: "drift",
   speed: 7,
   interval: 3,
-  direction: "bounce",
+  direction: "left",
   bounceInterval: 8,
   momentum: 0.55,
   parallax: 0.3,

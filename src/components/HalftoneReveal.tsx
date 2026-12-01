@@ -31,6 +31,7 @@ export interface HalftoneRevealProps {
   wander?: boolean;
   clickBurst?: boolean;
   intro?: boolean;
+  onError?: () => void;
   className?: string;
   style?: CSSProperties;
 }
@@ -122,6 +123,7 @@ uniform vec3 uMatte;
 uniform float uKey;
 uniform float uReverse;
 uniform float uIntro;
+uniform float uTransparent;
 uniform vec4 uBursts[4];
 uniform float uBurstWidth;
 out vec4 outColor;
@@ -284,22 +286,30 @@ void main() {
   float delay = length(field) * 1.15 + hash(floor(p / uCell)) * 0.06;
   float grow = smoothstep(0.0, 1.0, clamp((uIntro * 1.7 - delay) / 0.45, 0.0, 1.0));
 
-  vec3 print = uPaper;
+  vec3 basePaper = uPaper * (1.0 - uTransparent);
+  vec3 print = basePaper;
+  float printAlpha = 1.0;
   if (uMode < 0.5) {
-    float k = dots(p, base, coverage(photo(center(p, base), lod, 0.5)), 0.0, grow);
-    print = mix(uPaper, uInk, k);
+    float kMono = dots(p, base, coverage(photo(center(p, base), lod, 0.5)), 0.0, grow);
+    print = uTransparent > 0.5 ? uInk : mix(uPaper, uInk, kMono);
+    printAlpha = kMono;
   } else if (uMode < 1.5) {
     float second = base + 0.5236;
     float tA = coverage(photo(center(p, base), lod, 0.5));
     float tB = coverage(photo(center(p + drift, second) - drift, lod, 0.5));
     float kA = dots(p, base, pow(tA, 1.9), 0.0, grow);
     float kB = dots(p + drift, second, clamp(tB * 1.3, 0.0, 1.0) * 0.8, 1.0, grow);
-    if (dot(uPaper, LUMA) > 0.5) {
+    if (dot(uPaper, LUMA) > 0.5 && uTransparent < 0.5) {
       print = uPaper * mix(vec3(1.0), uAccent, kB) * mix(vec3(1.0), uInk, kA);
+      printAlpha = 1.0;
     } else {
-      print = min(uPaper + uAccent * kB + uInk * kA, vec3(1.0));
+      vec3 lit = uAccent * kB + uInk * kA;
+      printAlpha = clamp(max(kA, kB), 0.0, 1.0);
+      print = uTransparent > 0.5
+        ? (printAlpha > 0.001 ? min(lit / printAlpha, vec3(1.0)) : vec3(0.0))
+        : min(basePaper + lit, vec3(1.0));
     }
-  } else if (dot(uPaper, LUMA) > 0.5) {
+  } else if (dot(uPaper, LUMA) > 0.5 && uTransparent < 0.5) {
     float ac = base - 0.5236;
     float am = base + 0.5236;
     float ay = base - 0.7854;
@@ -316,6 +326,7 @@ void main() {
     print *= mix(vec3(1.0), MAGENTA, km);
     print *= mix(vec3(1.0), YELLOW, ky);
     print *= mix(vec3(1.0), KEY, kk);
+    printAlpha = 1.0;
   } else {
     float ar = base - 0.5236;
     float ag = base + 0.5236;
@@ -325,7 +336,11 @@ void main() {
     float kr = dots(p + drift, ar, plate(emit(sr.rgb).x, sr.a), 1.0, grow);
     float kg = dots(p - drift, ag, plate(emit(sg.rgb).y, sg.a), 2.0, grow);
     float kb = dots(p, base, plate(emit(sb.rgb).z, sb.a), 3.0, grow);
-    print = min(uPaper + RED * kr + GREEN * kg + BLUE * kb, vec3(1.0));
+    vec3 lit = RED * kr + GREEN * kg + BLUE * kb;
+    printAlpha = clamp(max(max(kr, kg), kb), 0.0, 1.0);
+    print = uTransparent > 0.5
+      ? (printAlpha > 0.001 ? min(lit / printAlpha, vec3(1.0)) : vec3(0.0))
+      : min(basePaper + lit, vec3(1.0));
   }
 
   vec2 maskUv = vec2(p.x / uView.x, 1.0 - p.y / uView.y);
@@ -338,8 +353,9 @@ void main() {
   float w = max(fwidth(d), 0.0001) * 0.75;
   float k = smoothstep(r + w, r - w, d) * clamp(r / (w * 2.0), 0.0, 1.0);
   vec4 sharp = photo(p, 0.0, 0.0);
-  vec3 real = mix(uPaper, sharp.rgb, sharp.a);
-  outColor = vec4(mix(print, real, k), 1.0);
+  vec3 real = uTransparent > 0.5 ? sharp.rgb : mix(uPaper, sharp.rgb, sharp.a);
+  float finalAlpha = uTransparent > 0.5 ? mix(printAlpha, sharp.a, k) : 1.0;
+  outColor = vec4(mix(print, real, k), finalAlpha);
 }`;
 
 const MODES: Record<string, number> = { mono: 0, duotone: 1, color: 2 };
@@ -441,12 +457,15 @@ const HalftoneReveal = ({
   wander = false,
   clickBurst = true,
   intro = true,
+  onError,
   className = '',
   style
 }: HalftoneRevealProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wakeRef = useRef<(() => void) | null>(null);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
   const settings: Settings = {
     fit,
     mode: MODES[mode] ?? 0,
@@ -477,7 +496,8 @@ const HalftoneReveal = ({
     const container = containerRef.current;
     const canvas = canvasRef.current;
     const gl = canvas?.getContext('webgl2', {
-      alpha: false,
+      alpha: true,
+      premultipliedAlpha: false,
       antialias: false,
       depth: false,
       stencil: false,
@@ -524,6 +544,7 @@ const HalftoneReveal = ({
       'uKey',
       'uReverse',
       'uIntro',
+      'uTransparent',
       'uBursts',
       'uBurstWidth'
     ]);
@@ -676,7 +697,10 @@ const HalftoneReveal = ({
       const [fx, fy, fw, fh] = frameRect(s);
       const image = state.image;
       const intro = !image ? 0 : !s.intro || reduce ? 1 : Math.min(1, (now - state.introStart) / 1000 / INTRO_SECONDS);
+      const isTransparent = s.paperColor.trim().toLowerCase() === 'transparent';
       gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(viewProgram);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, imageTexture);
@@ -696,7 +720,7 @@ const HalftoneReveal = ({
       gl.uniform1f(viewUniforms.uScale, s.dotScale);
       gl.uniform3fv(viewUniforms.uInk, toRgb(s.inkColor));
       gl.uniform3fv(viewUniforms.uAccent, toRgb(s.accentColor));
-      gl.uniform3fv(viewUniforms.uPaper, toRgb(s.paperColor));
+      gl.uniform3fv(viewUniforms.uPaper, isTransparent ? [0.04, 0.055, 0.09] : toRgb(s.paperColor));
       gl.uniform1f(viewUniforms.uContrast, s.contrast);
       gl.uniform1f(viewUniforms.uBrightness, s.brightness);
       gl.uniform1f(viewUniforms.uInvert, s.invert ? 1 : 0);
@@ -706,6 +730,7 @@ const HalftoneReveal = ({
       gl.uniform1f(viewUniforms.uKey, state.key);
       gl.uniform1f(viewUniforms.uReverse, s.reverse ? 1 : 0);
       gl.uniform1f(viewUniforms.uIntro, 1 - (1 - intro) * (1 - intro));
+      gl.uniform1f(viewUniforms.uTransparent, isTransparent ? 1 : 0);
       gl.uniform4fv(viewUniforms.uBursts, burstData);
       gl.uniform1f(viewUniforms.uBurstWidth, Math.max(60, s.revealRadius * 0.9));
       gl.bindVertexArray(vao);
@@ -801,6 +826,9 @@ const HalftoneReveal = ({
       state.image = image;
       state.introStart = performance.now();
       wake();
+    };
+    image.onerror = () => {
+      if (alive) onErrorRef.current?.();
     };
     image.src = src;
 
