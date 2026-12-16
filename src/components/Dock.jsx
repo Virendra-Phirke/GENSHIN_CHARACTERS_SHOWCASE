@@ -544,6 +544,19 @@ export default function Dock({
     let raf = 0;
     let last = 0;
     let alive = true;
+    let cachedRootRect = root.getBoundingClientRect();
+    let cachedHostRect = null;
+
+    const refreshRects = () => {
+      cachedRootRect = root.getBoundingClientRect();
+      const host = root.offsetParent;
+      cachedHostRect = host
+        ? host.getBoundingClientRect()
+        : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+    };
+    refreshRects();
+    const ro = new ResizeObserver(refreshRects);
+    ro.observe(root);
 
     const entry = index => {
       let state = motion.get(index);
@@ -578,7 +591,7 @@ export default function Dock({
         });
         lastBase = s.base;
       }
-      const rect = root.getBoundingClientRect();
+      const rect = cachedRootRect;
       const center = s.vertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
       const spans = s.items.map(item => (item?.separator ? 1 : s.base));
       let cursor = -(spans.reduce((sum, span) => sum + span, 0) + s.gap * Math.max(0, spans.length - 1)) / 2;
@@ -718,6 +731,7 @@ export default function Dock({
     };
 
     const onMove = event => {
+      if (!pointer.inside) refreshRects();
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       pointer.inside = true;
@@ -735,10 +749,7 @@ export default function Dock({
     const onWindowMove = event => {
       const s = settingsRef.current;
       if (!s.autoHide || pointer.inside) return;
-      const host = root.offsetParent;
-      const rect = host
-        ? host.getBoundingClientRect()
-        : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+      const rect = cachedHostRect ?? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
       const zone = EDGE + s.thickness * 0.6;
       const x = event.clientX;
       const y = event.clientY;
@@ -759,13 +770,15 @@ export default function Dock({
     root.addEventListener('pointercancel', onLeave);
     root.addEventListener('focusin', show);
     root.addEventListener('focusout', onFocusOut);
-    window.addEventListener('pointermove', onWindowMove);
-    window.addEventListener('pointerdown', onWindowMove);
+    window.addEventListener('pointermove', onWindowMove, { passive: true });
+    window.addEventListener('pointerdown', onWindowMove, { passive: true });
+    window.addEventListener('scroll', refreshRects, { passive: true });
     wake();
 
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      ro.disconnect();
       window.clearTimeout(hideTimer);
       root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerdown', onMove);
@@ -775,6 +788,7 @@ export default function Dock({
       root.removeEventListener('focusout', onFocusOut);
       window.removeEventListener('pointermove', onWindowMove);
       window.removeEventListener('pointerdown', onWindowMove);
+      window.removeEventListener('scroll', refreshRects);
       wakeRef.current = null;
       actionsRef.current = null;
       const press = pressRef.current;

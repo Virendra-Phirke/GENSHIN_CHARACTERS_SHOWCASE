@@ -258,9 +258,9 @@ const QUALITY = {
   high: { sim: 160, dye: 768 }
 };
 
-const PRESSURE_STEPS = 20;
+const PRESSURE_STEPS = 10;
 const FLOW = 0.75;
-const BLOOM_LEVELS = 5;
+const BLOOM_LEVELS = 3;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 

@@ -67,7 +67,7 @@ function useScrollVelocityTilt(targetRef: React.RefObject<HTMLDivElement | null>
           }
           return;
         }
-        el.style.transform = `perspective(1200px) rotateX(${currentTilt.toFixed(3)}deg)`;
+        el.style.transform = `translate3d(0, ${(currentTilt * 3.5).toFixed(2)}px, 0)`;
       }
 
       animId = requestAnimationFrame(tick);
@@ -271,7 +271,7 @@ export default function UnifiedShowcaseView({
               <Image
                 src={
                   avatarSrc.startsWith("http")
-                    ? `/api/proxy-image?url=${encodeURIComponent(avatarSrc)}`
+                    ? `/api/proxy-image?url=${encodeURIComponent(avatarSrc)}&w=160`
                     : avatarSrc
                 }
                 alt={char.name}
@@ -1416,13 +1416,13 @@ export default function UnifiedShowcaseView({
         color={elementTheme.accent}
         secondaryColor={elementTheme.glow}
         trailWidth={4}
-        intensity={1.4}
-        linger={1.6}
-        glow={1.3}
+        intensity={1.3}
+        linger={1.4}
+        glow={1.1}
         hotspot={0.8}
         clickBurst={true}
-        quality="medium"
-        maxDevicePixelRatio={1.5}
+        quality="low"
+        maxDevicePixelRatio={1}
         className="pointer-events-none fixed inset-0 z-[9999] w-screen h-screen overflow-hidden"
       />
 

@@ -116,7 +116,6 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  backdrop-filter: blur(10px);
 }
 
 .character-element-badge i {
@@ -129,8 +128,7 @@
 .character-constellation-pill {
   padding: 4px 8px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(14, 19, 28, 0.75);
-  backdrop-filter: blur(8px);
+  background: rgba(14, 19, 28, 0.88);
   color: #aeb7c4;
   font-size: 9px;
   font-weight: 600;
@@ -151,8 +149,7 @@
   z-index: 2;
   padding: 3px 8px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(10, 14, 22, 0.82);
-  backdrop-filter: blur(6px);
+  background: rgba(10, 14, 22, 0.9);
   color: #d1d7e2;
   font-size: 9px;
   font-weight: 600;
@@ -313,8 +310,7 @@
   width: 100% !important;
   height: 100% !important;
   padding: 0 !important;
-  filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.6)) brightness(1.08) saturate(1.1);
-  animation: splash-appear 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: splash-appear 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes splash-appear {
@@ -552,8 +548,6 @@
   background: linear-gradient(155deg, rgba(24, 31, 43, 0.82), rgba(14, 18, 26, 0.9));
   border-radius: 4px;
   contain: layout style;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 420px;
 }
 
 .build-panel::after {
@@ -1564,9 +1558,8 @@
   top: 0;
   left: 0;
   transform-origin: center center;
-  animation: animateBrightness 60s linear infinite;
-  transition: border-color 200ms ease, box-shadow 200ms ease;
-  will-change: transform, filter;
+  transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+  will-change: transform;
   cursor: pointer;
   border: solid 2px rgba(255, 255, 255, 0.15);
   background: #111722;
@@ -1594,7 +1587,7 @@
 }
 
 .card-3d-card:hover {
-  filter: brightness(1.2) !important;
+  transform: scale(1.03);
   border-color: rgba(200, 169, 110, 0.9) !important;
 }
 

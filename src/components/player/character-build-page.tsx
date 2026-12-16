@@ -204,13 +204,13 @@ export default function CharacterBuildPage({ uid, characterId }: Props) {
         color={elementTheme.accent}
         secondaryColor={elementTheme.glow}
         trailWidth={4}
-        intensity={1.4}
-        linger={1.6}
-        glow={1.3}
+        intensity={1.3}
+        linger={1.4}
+        glow={1.1}
         hotspot={0.8}
         clickBurst={true}
-        quality="medium"
-        maxDevicePixelRatio={1.5}
+        quality="low"
+        maxDevicePixelRatio={1}
         className="pointer-events-none fixed inset-0 z-[9999] w-screen h-screen overflow-hidden"
       />
 

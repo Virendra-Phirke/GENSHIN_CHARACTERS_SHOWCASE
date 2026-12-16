@@ -450,6 +450,7 @@ const CircularCarousel = ({
     const measure = () => {
       const s = settingsRef.current;
       const rect = root.getBoundingClientRect();
+      state.cachedRect = rect;
       if (!rect.width || !rect.height) return;
       const room = s.captions ? CAPTION_SPACE : 0;
       const width = rect.width * 0.94;
@@ -731,7 +732,11 @@ const CircularCarousel = ({
       resetInteractionTimerRef.current();
       wake();
     };
+    const onScroll = () => {
+      state.cachedRect = root.getBoundingClientRect();
+    };
     root.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
 
     measure();
@@ -744,6 +749,7 @@ const CircularCarousel = ({
       io.disconnect();
       clearTimeout(state.wheelTimer);
       root.removeEventListener('wheel', onWheel);
+      window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
@@ -786,7 +792,8 @@ const CircularCarousel = ({
   }, [resetInteractionTimer]);
 
   const updatePointer = event => {
-    const rect = rootRef.current.getBoundingClientRect();
+    const rect = stateRef.current.cachedRect ?? rootRef.current?.getBoundingClientRect();
+    if (!rect || !rect.width || !rect.height) return;
     const pointer = stateRef.current.pointer;
     pointer.x = clamp(((event.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
     pointer.y = clamp(((event.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);

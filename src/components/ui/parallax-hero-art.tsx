@@ -253,9 +253,6 @@ function ParallaxHeroArt({
               quality={95}
               onError={onImageError}
               className="character-hero-splash-image object-contain select-none"
-              style={{
-                filter: `drop-shadow(0 0 28px ${elementGlow}) drop-shadow(0 22px 42px rgba(0,0,0,0.65))`,
-              }}
             />
           ) : (
             <span className="character-tile-placeholder" aria-hidden="true">

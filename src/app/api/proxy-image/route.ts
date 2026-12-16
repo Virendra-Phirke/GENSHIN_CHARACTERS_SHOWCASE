@@ -35,6 +35,11 @@ export async function GET(req: NextRequest) {
   if (!url) {
     return new NextResponse("Missing url parameter", { status: 400 });
   }
+  const widthParam = Number(req.nextUrl.searchParams.get("w"));
+  const targetWidth =
+    Number.isFinite(widthParam) && widthParam > 0
+      ? Math.min(Math.max(Math.round(widthParam), 64), 1600)
+      : undefined;
 
   try {
     const parsed = new URL(url);
@@ -61,7 +66,7 @@ export async function GET(req: NextRequest) {
       contentType.toLowerCase().includes("image/webp") ||
       parsed.pathname.toLowerCase().endsWith(".webp");
 
-    if (isAlreadyWebp) {
+    if (isAlreadyWebp && !targetWidth) {
       return new NextResponse(inputBuffer, {
         headers: {
           "Content-Type": "image/webp",
@@ -73,8 +78,11 @@ export async function GET(req: NextRequest) {
     }
 
     try {
-      const webpBuffer = await sharp(inputBuffer)
-        .webp({ quality: 90, alphaQuality: 100 })
+      const pipeline = targetWidth
+        ? sharp(inputBuffer).resize({ width: targetWidth, withoutEnlargement: true })
+        : sharp(inputBuffer);
+      const webpBuffer = await pipeline
+        .webp({ quality: targetWidth ? 84 : 90, alphaQuality: 100 })
         .toBuffer();
 
       return new NextResponse(new Uint8Array(webpBuffer), {
