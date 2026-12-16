@@ -543,9 +543,11 @@ export default function UnifiedShowcaseView({
   }, [activeCharacter, isResonanceActive]);
 
   const splashSrc =
-    failedSplash === activeCharacter?.image
-      ? activeCharacter?.imageFallback
-      : activeCharacter?.image || activeCharacter?.imageFallback;
+    failedSplash === activeCharacter?.imageFallback
+      ? undefined
+      : failedSplash === activeCharacter?.image
+        ? activeCharacter?.imageFallback
+        : activeCharacter?.image || activeCharacter?.imageFallback;
 
   const handleHeroImageError = useCallback(() => {
     setFailedSplash(splashSrc ?? null);
@@ -609,7 +611,7 @@ export default function UnifiedShowcaseView({
         style={{
           background: `radial-gradient(ellipse 75% 85% at 50% 0%, ${elementTheme.accent}66 0%, ${elementTheme.glow} 38%, transparent 72%)`,
           transform: "translateZ(0)",
-          transition: "background 1200ms cubic-bezier(0.4, 0, 0.2, 1)",
+          contain: "strict",
         }}
       />
       {/* Ink turbulence layer */}
@@ -619,7 +621,7 @@ export default function UnifiedShowcaseView({
           background: `radial-gradient(ellipse 45% 70% at 30% 0%, ${elementTheme.accent}55, transparent 68%), radial-gradient(ellipse 45% 70% at 70% 0%, ${elementTheme.glow}, transparent 68%)`,
           transform: "translateZ(0)",
           willChange: "transform, opacity",
-          transition: "background 1600ms cubic-bezier(0.25, 0, 0, 1)",
+          contain: "strict",
           animation: "auroraWave 8s ease-in-out infinite alternate",
         }}
       />

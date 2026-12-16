@@ -5,7 +5,6 @@ import React, { useRef, useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Maximize2, X } from "lucide-react";
 import type { ShowcaseCharacter } from "@/lib/types";
-import HalftoneReveal from "@/components/HalftoneReveal";
 
 interface ParallaxHeroArtProps {
   character: ShowcaseCharacter;
@@ -16,18 +15,7 @@ interface ParallaxHeroArtProps {
   onImageError?: () => void;
 }
 
-// Particle definition for Elemental Burst Disintegration
-interface BurstParticle {
-  id: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  color: string;
-  alpha: number;
-  life: number;
-}
+const BURST_POOL_COUNT = 24;
 
 const ELEMENT_PARTICLE_COLORS: Record<string, string[]> = {
   Cryo: ["#c5ecf8", "#9ed8e9", "#e2f6fd", "#72b9d2"],
@@ -48,18 +36,19 @@ function ParallaxHeroArt({
   onImageError,
 }: ParallaxHeroArtProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const rectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
   const glowLayerRef = useRef<HTMLDivElement>(null);
   const mandalaLayerRef = useRef<HTMLDivElement>(null);
   const artFrameRef = useRef<HTMLDivElement>(null);
   const particlesLayerRef = useRef<HTMLDivElement>(null);
   const sheenLayerRef = useRef<HTMLDivElement>(null);
+  const burstNodeRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const tiltRafRef = useRef<number>(0);
   const [modalOpen, setModalOpen] = useState(false);
-  const [burstParticles, setBurstParticles] = useState<BurstParticle[]>([]);
   const previousCharIdRef = useRef(character.id);
 
   // ---------------------------------------------------------------------------
-  // FEATURE 2: Elemental Burst Particle Disintegration on Character Switch
+  // FEATURE 2: GPU-Composited Elemental Burst on Character Switch (Zero React Re-renders)
   // ---------------------------------------------------------------------------
   const triggerBurst = useCallback(() => {
     const palette = ELEMENT_PARTICLE_COLORS[character.element || ""] ?? [
@@ -67,22 +56,36 @@ function ParallaxHeroArt({
       "#ffffff",
       "#f2e2be",
     ];
-    const newParticles: BurstParticle[] = Array.from({ length: 36 }, (_, i) => {
-      const angle = (Math.PI * 2 * i) / 36 + (Math.random() - 0.5) * 0.4;
-      const speed = 2.5 + Math.random() * 5.5;
-      return {
-        id: Math.random(),
-        x: 50,
-        y: 50,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        size: 3 + Math.random() * 5,
-        color: palette[Math.floor(Math.random() * palette.length)],
-        alpha: 1,
-        life: 1,
-      };
+
+    burstNodeRefs.current.forEach((node, i) => {
+      if (!node || typeof node.animate !== "function") return;
+      const angle = (Math.PI * 2 * i) / BURST_POOL_COUNT + (Math.random() - 0.5) * 0.45;
+      const dist = 70 + Math.random() * 150;
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist;
+      const size = 3 + Math.random() * 4.5;
+      const color = palette[i % palette.length];
+
+      node.style.width = `${size}px`;
+      node.style.height = `${size}px`;
+      node.style.backgroundColor = color;
+      node.style.boxShadow = `0 0 8px ${color}`;
+
+      node.animate(
+        [
+          { transform: "translate3d(-50%, -50%, 0) scale(1.1)", opacity: 0.95 },
+          {
+            transform: `translate3d(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px), 0) scale(0.25)`,
+            opacity: 0,
+          },
+        ],
+        {
+          duration: 620 + Math.random() * 180,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "forwards",
+        },
+      );
     });
-    setBurstParticles(newParticles);
   }, [character.element, elementAccent]);
 
   useEffect(() => {
@@ -92,29 +95,23 @@ function ParallaxHeroArt({
     }
   }, [character.id, triggerBurst]);
 
-  // Animate burst particles
+  // Cache stage bounds on resize/scroll instead of calling getBoundingClientRect per mousemove
+  const refreshBounds = useCallback(() => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    rectRef.current = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+  }, []);
+
   useEffect(() => {
-    if (!burstParticles.length) return;
-    let animId: number;
-
-    const tick = () => {
-      setBurstParticles((prev) =>
-        prev
-          .map((p) => ({
-            ...p,
-            x: p.x + p.vx * 0.4,
-            y: p.y + p.vy * 0.4,
-            alpha: p.alpha - 0.024,
-            life: p.life - 0.024,
-          }))
-          .filter((p) => p.life > 0 && p.alpha > 0)
-      );
-      animId = requestAnimationFrame(tick);
+    refreshBounds();
+    const ro = containerRef.current ? new ResizeObserver(refreshBounds) : null;
+    if (containerRef.current && ro) ro.observe(containerRef.current);
+    window.addEventListener("scroll", refreshBounds, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("scroll", refreshBounds);
     };
-
-    animId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animId);
-  }, [burstParticles.length]);
+  }, [refreshBounds]);
 
   // ---------------------------------------------------------------------------
   // FEATURE 1: Mouse-Driven 3D Multi-Layer Parallax Artwork (Zero React Re-renders)
@@ -152,8 +149,8 @@ function ParallaxHeroArt({
     const clientY = e.clientY;
     tiltRafRef.current = requestAnimationFrame(() => {
       tiltRafRef.current = 0;
-      if (!containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
+      const rect = rectRef.current ?? containerRef.current?.getBoundingClientRect();
+      if (!rect || !rect.width || !rect.height) return;
       const x = (clientX - rect.left) / rect.width - 0.5;
       const y = (clientY - rect.top) / rect.height - 0.5;
       applyParallaxTransforms(x * 14, -y * 14, true);
@@ -161,6 +158,7 @@ function ParallaxHeroArt({
   };
 
   const handleMouseEnter = () => {
+    refreshBounds();
     if (sheenLayerRef.current) sheenLayerRef.current.style.opacity = "0.22";
   };
 
@@ -233,43 +231,30 @@ function ParallaxHeroArt({
           <div className="absolute inset-4 rounded-full border border-dashed border-white/15" />
         </div>
 
-        {/* Layer 2 (Middle Layer): High-Impact Character Splash Artwork with 3D Tilt & HalftoneReveal */}
+        {/* Layer 2 (Middle Layer): Clean High-Impact Character Splash Artwork with 3D Tilt */}
         <div
           ref={artFrameRef}
           className="character-hero-art-frame relative w-full transition-transform duration-200 ease-out cursor-pointer"
           style={{
             transformStyle: "preserve-3d",
+            willChange: "transform",
           }}
           onDoubleClick={() => setModalOpen(true)}
         >
           {splashSrc ? (
-            <HalftoneReveal
+            <Image
               key={splashSrc}
-              src={
-                splashSrc.startsWith("http")
-                  ? `/api/proxy-image?url=${encodeURIComponent(splashSrc)}`
-                  : splashSrc
-              }
-              fit="contain"
-              mode="color"
-              shape="dot"
-              cellSize={5}
-              dotScale={1.08}
-              inkColor={elementAccent}
-              accentColor={elementAccent}
-              paperColor="transparent"
-              contrast={1.12}
-              brightness={0.04}
-              revealRadius={185}
-              softness={0.65}
-              linger={1.6}
-              wander={true}
-              clickBurst={true}
-              intro={true}
+              src={splashSrc}
+              alt={character.name}
+              fill
+              priority
+              unoptimized
+              sizes="(max-width: 900px) 100vw, 55vw"
+              quality={95}
               onError={onImageError}
-              className="w-full h-full"
+              className="character-hero-splash-image object-contain select-none"
               style={{
-                filter: `drop-shadow(0 0 32px ${elementGlow}) drop-shadow(0 24px 48px rgba(0,0,0,0.65))`,
+                filter: `drop-shadow(0 0 28px ${elementGlow}) drop-shadow(0 22px 42px rgba(0,0,0,0.65))`,
               }}
             />
           ) : (
@@ -339,23 +324,18 @@ function ParallaxHeroArt({
           )}
         </div>
 
-        {/* Feature 2: Active Disintegration Burst Particles */}
-        {burstParticles.map((p) => (
-          <span
-            key={p.id}
-            className="pointer-events-none absolute rounded-full"
-            style={{
-              left: `${p.x}%`,
-              top: `${p.y}%`,
-              width: `${p.size}px`,
-              height: `${p.size}px`,
-              backgroundColor: p.color,
-              opacity: p.alpha,
-              boxShadow: `0 0 10px ${p.color}`,
-              transform: "translate(-50%, -50%)",
-            }}
-          />
-        ))}
+        {/* Feature 2: Pooled GPU-Animated Burst Particles (Zero React Re-renders) */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          {Array.from({ length: BURST_POOL_COUNT }, (_, idx) => (
+            <span
+              key={idx}
+              ref={(el) => {
+                burstNodeRefs.current[idx] = el;
+              }}
+              className="pointer-events-none absolute left-1/2 top-1/2 rounded-full opacity-0"
+            />
+          ))}
+        </div>
 
         {/* Fullscreen Spotlight Expand Trigger Pill */}
         <button
@@ -382,14 +362,14 @@ function ParallaxHeroArt({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[999999] flex flex-col items-center justify-between bg-black/95 backdrop-blur-3xl p-6 sm:p-10 select-none animate-in fade-in duration-300"
+          className="fixed inset-0 z-[999999] flex flex-col items-center justify-between bg-black/95 p-6 sm:p-10 select-none animate-in fade-in duration-300"
           onClick={() => setModalOpen(false)}
         >
-          {/* Deep Ambient Aurora Glow */}
+          {/* Deep Ambient Aurora Glow (multi-stop radial gradient, no heavy full-screen blur) */}
           <div
-            className="pointer-events-none absolute inset-0 opacity-40 blur-[140px]"
+            className="pointer-events-none absolute inset-0 opacity-65"
             style={{
-              background: `radial-gradient(circle at 50% 50%, ${elementGlow}, transparent 70%)`,
+              background: `radial-gradient(circle at 50% 50%, ${elementGlow} 0%, transparent 62%)`,
             }}
           />
 

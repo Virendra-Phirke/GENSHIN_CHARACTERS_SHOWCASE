@@ -27,6 +27,8 @@ export default function TiltCard({
   const hoveringRef = useRef(false);
   const activeTiltRef = useRef(false);
   const attractFrameRef = useRef<number>(0);
+  const hoverFrameRef = useRef<number>(0);
+  const cachedRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
 
   const applyTilt = useCallback((rx: number, ry: number, px?: number, py?: number, hovered?: boolean) => {
     const el = cardRef.current;
@@ -91,22 +93,40 @@ export default function TiltCard({
     }
   }, [holographic]);
 
+  const handleMouseEnter = () => {
+    if (!cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    cachedRectRef.current = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+  };
+
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = cardRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-    const rotateX = ((y - centerY) / centerY) * -maxTilt;
-    const rotateY = ((x - centerX) / centerX) * maxTilt;
-    hoveringRef.current = true;
-    applyTilt(rotateX, rotateY, (x / rect.width) * 100, (y / rect.height) * 100, true);
+    if (!cardRef.current || hoverFrameRef.current) return;
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    hoverFrameRef.current = requestAnimationFrame(() => {
+      hoverFrameRef.current = 0;
+      const el = cardRef.current;
+      if (!el) return;
+      const rect = cachedRectRef.current ?? el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
+      const rotateX = ((y - centerY) / centerY) * -maxTilt;
+      const rotateY = ((x - centerX) / centerX) * maxTilt;
+      hoveringRef.current = true;
+      applyTilt(rotateX, rotateY, (x / rect.width) * 100, (y / rect.height) * 100, true);
+    });
   };
 
   const handleMouseLeave = () => {
+    if (hoverFrameRef.current) {
+      cancelAnimationFrame(hoverFrameRef.current);
+      hoverFrameRef.current = 0;
+    }
     hoveringRef.current = false;
+    cachedRectRef.current = null;
     applyTilt(0, 0, undefined, undefined, false);
   };
 
@@ -157,9 +177,16 @@ export default function TiltCard({
     };
   }, [attractRadius, maxTilt, applyTilt]);
 
+  useEffect(() => {
+    return () => {
+      if (hoverFrameRef.current) cancelAnimationFrame(hoverFrameRef.current);
+    };
+  }, []);
+
   return (
     <div
       ref={cardRef}
+      onMouseEnter={handleMouseEnter}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       className={`tilt-card-wrapper relative transition-transform duration-200 ease-out ${className}`}
