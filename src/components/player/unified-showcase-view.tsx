@@ -214,6 +214,57 @@ function TalentOrConstIcon({
   );
 }
 
+const DockAvatarIcon = React.memo(function DockAvatarIcon({
+  character,
+  accent,
+}: {
+  character: ShowcaseCharacter;
+  accent: string;
+}) {
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const primary =
+    character.iconUrl ||
+    (character.image?.includes("UI_Gacha_AvatarImg_")
+      ? character.image.replace("UI_Gacha_AvatarImg_", "UI_AvatarIcon_")
+      : character.image);
+  const fallback =
+    character.iconFallback ||
+    (primary?.startsWith("http")
+      ? `/api/proxy-image?url=${encodeURIComponent(
+          primary
+            .replace("static.nanoka.cc/assets/gi/", "enka.network/ui/")
+            .replace(/\.webp$/i, ".png"),
+        )}&w=80&q=75`
+      : character.imageFallback);
+
+  const src = sourceIndex === 0 ? (primary || fallback) : sourceIndex === 1 ? fallback : undefined;
+
+  if (!src) {
+    return (
+      <span className="text-xs font-bold" style={{ color: accent }}>
+        {character.name.slice(0, 1)}
+      </span>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={character.name}
+      width={40}
+      height={40}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      onError={() => {
+        setSourceIndex((prev) => (prev === 0 && primary && fallback && fallback !== primary ? 1 : 2));
+      }}
+      className="h-full w-full object-cover select-none"
+    />
+  );
+});
+
 export default function UnifiedShowcaseView({
   initialCharacterId = 10000114,
 }: UnifiedShowcaseViewProps) {
@@ -265,28 +316,7 @@ export default function UnifiedShowcaseView({
             setIsTransitioning(false);
           }, 350);
         },
-        icon: (
-          <div className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center p-0.5">
-            {avatarSrc ? (
-              <Image
-                src={
-                  avatarSrc.startsWith("http")
-                    ? `/api/proxy-image?url=${encodeURIComponent(avatarSrc)}&w=160`
-                    : avatarSrc
-                }
-                alt={char.name}
-                fill
-                unoptimized
-                sizes="48px"
-                className="object-cover object-top rounded-full"
-              />
-            ) : (
-              <span className="text-xs font-bold" style={{ color: accent }}>
-                {char.name.slice(0, 1)}
-              </span>
-            )}
-          </div>
-        ),
+        icon: <DockAvatarIcon character={char} accent={accent} />,
       };
     });
   }, [charactersList, activeCharacterId, activeCharacterElement]);
@@ -1426,17 +1456,14 @@ export default function UnifiedShowcaseView({
         className="pointer-events-none fixed inset-0 z-[9999] w-screen h-screen overflow-hidden"
       />
 
-      {/* Feature 19: React Bits Vertical macOS Magnification Dock on Left Edge (Centered in Height, Hidden, Show on Hover) */}
+      {/* Lightweight Static Character Switcher Rail on Left Edge */}
       <Dock
         items={dockItems}
         position="left"
-        autoHide={true}
-        baseItemSize={48}
-        magnification={72}
-        panelHeight={64}
-        gap={8}
+        baseItemSize={40}
+        gap={6}
         accentColor={elementTheme.accent}
-        className="!fixed !left-2 !top-0 !bottom-0 !my-auto !h-fit !z-[300] select-none"
+        className="!fixed !left-2.5 !top-1/2 !-translate-y-1/2 !z-[300] select-none"
       />
 
       {/* Showcase Footer */}
