@@ -341,7 +341,7 @@ function ParallaxHeroArt({
             e.stopPropagation();
             setModalOpen(true);
           }}
-          className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0b0e16]/80 hover:bg-[#141924] border border-white/10 hover:border-white/25 text-[#c8a96e] hover:text-[#f3e1bf] text-xs font-medium backdrop-blur-md transition-all duration-200 opacity-80 group-hover:opacity-100 shadow-lg cursor-pointer"
+          className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0b0e16]/90 hover:bg-[#141924] border border-white/10 hover:border-white/25 text-[#c8a96e] hover:text-[#f3e1bf] text-xs font-medium transition-[background-color,border-color,color,opacity] duration-200 opacity-85 group-hover:opacity-100 shadow-lg cursor-pointer"
           title="Open Cinematic Fullscreen Spotlight"
         >
           <Maximize2 className="w-3.5 h-3.5" />

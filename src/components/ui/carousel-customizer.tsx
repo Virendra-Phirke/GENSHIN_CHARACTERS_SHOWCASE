@@ -83,12 +83,15 @@ export default function CarouselCustomizer({
   };
 
   return (
-    <div className="relative w-full rounded-2xl bg-[#0b0e17]/80 backdrop-blur-2xl border border-white/[0.09] p-5 sm:p-6 shadow-[0_24px_50px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.12)] mb-6 overflow-hidden transition-all duration-300">
+    <div className="relative w-full rounded-2xl bg-[#0b0e17]/95 border border-white/[0.09] p-5 sm:p-6 shadow-[0_24px_50px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.12)] mb-6 overflow-hidden transition-opacity duration-200">
       {/* Specular glass reflection bar at top edge */}
       <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
 
-      {/* Subtle ambient glass glow */}
-      <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 bg-gradient-to-b from-[#c8a96e]/10 to-transparent blur-3xl pointer-events-none" />
+      {/* Subtle ambient glass glow (radial gradient, no blur filter) */}
+      <div
+        className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 pointer-events-none"
+        style={{ background: "radial-gradient(ellipse at top, rgba(200,169,110,0.16), transparent 70%)" }}
+      />
 
       {/* Header */}
       <div className="relative z-10 flex items-center justify-between pb-4 mb-4 border-b border-white/[0.08]">
@@ -105,7 +108,7 @@ export default function CarouselCustomizer({
           <button
             type="button"
             onClick={onReset}
-            className="flex items-center gap-1.5 text-xs font-medium text-[#9ba2b3] hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] hover:border-white/[0.16] backdrop-blur-md transition-all px-2.5 py-1.5 rounded-lg shadow-sm"
+            className="flex items-center gap-1.5 text-xs font-medium text-[#9ba2b3] hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] hover:border-white/[0.16] transition-colors px-2.5 py-1.5 rounded-lg shadow-sm"
             title="Reset to default configuration"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -115,7 +118,7 @@ export default function CarouselCustomizer({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-[#7a8194] hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] hover:border-white/[0.16] backdrop-blur-md transition-all"
+              className="p-1.5 rounded-lg text-[#7a8194] hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] hover:border-white/[0.16] transition-colors"
               title="Close panel"
             >
               <X className="w-4 h-4" />
@@ -441,7 +444,7 @@ function CustomDropdownRow({ label, value, options, onChange }: CustomDropdownRo
       ref={containerRef}
       className={`relative flex items-center justify-between h-[46px] px-4 rounded-xl transition-all duration-200 select-none ${isOpen
           ? "z-50 bg-[#161824] border border-white/20 shadow-lg"
-          : "z-0 bg-white/[0.035] hover:bg-white/[0.06] backdrop-blur-md border border-white/[0.07] hover:border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+          : "z-0 bg-white/[0.035] hover:bg-white/[0.06] border border-white/[0.07] hover:border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
         }`}
     >
       <span className="text-[13px] font-medium text-[#9399ab] pointer-events-none">
@@ -514,7 +517,7 @@ function ScrubberRow({
   const percent = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
 
   return (
-    <div className="relative flex items-center justify-between h-[46px] px-4 rounded-xl bg-white/[0.035] hover:bg-white/[0.06] backdrop-blur-md border border-white/[0.07] hover:border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-200 overflow-hidden group select-none">
+    <div className="relative flex items-center justify-between h-[46px] px-4 rounded-xl bg-white/[0.035] hover:bg-white/[0.06] border border-white/[0.07] hover:border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors duration-200 overflow-hidden group select-none">
       {/* Label */}
       <span className="text-[13px] font-medium text-[#9399ab] shrink-0 pointer-events-none">
         {label}
@@ -571,7 +574,7 @@ function ToggleRow({ label, checked, onChange }: ToggleRowProps) {
   return (
     <div
       onClick={() => onChange(!checked)}
-      className="flex items-center justify-between h-[46px] px-4 rounded-xl bg-white/[0.035] hover:bg-white/[0.06] backdrop-blur-md border border-white/[0.07] hover:border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] cursor-pointer transition-all duration-200 select-none"
+      className="flex items-center justify-between h-[46px] px-4 rounded-xl bg-white/[0.035] hover:bg-white/[0.06] border border-white/[0.07] hover:border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] cursor-pointer transition-colors duration-200 select-none"
     >
       <span className="text-[13px] font-medium text-[#9399ab]">{label}</span>
       <div
@@ -599,7 +602,7 @@ interface ColorRowProps {
 
 function ColorRow({ label, value, onChange }: ColorRowProps) {
   return (
-    <div className="flex items-center justify-between h-[46px] px-4 rounded-xl bg-white/[0.035] hover:bg-white/[0.06] backdrop-blur-md border border-white/[0.07] hover:border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-200 select-none">
+    <div className="flex items-center justify-between h-[46px] px-4 rounded-xl bg-white/[0.035] hover:bg-white/[0.06] border border-white/[0.07] hover:border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors duration-200 select-none">
       <span className="text-[13px] font-medium text-[#9399ab]">{label}</span>
       <div className="flex items-center gap-2.5">
         <label className="relative cursor-pointer">

@@ -108,12 +108,12 @@ function ConstellationStarMap({
               />
             )}
 
-            {/* Circular Glass Star Frame */}
+            {/* Circular Glass Star Frame (opaque dark backing, zero nested backdrop-blur) */}
             <div
-              className={`relative w-9 h-9 sm:w-11 sm:h-11 rounded-full border grid place-items-center backdrop-blur-md transition-all duration-300 ${
+              className={`relative w-9 h-9 sm:w-11 sm:h-11 rounded-full border grid place-items-center transition-[transform,border-color,box-shadow,opacity] duration-200 ${
                 c.unlocked
                   ? "border-current bg-[#121927] shadow-lg"
-                  : "border-white/15 bg-[#0b0e16]/80 opacity-60"
+                  : "border-white/15 bg-[#0b0e16]/90 opacity-60"
               }`}
               style={{
                 color: c.unlocked ? elementColor : "#788496",
@@ -155,7 +155,7 @@ function ConstellationStarMap({
             {/* Hover Tooltip Card - Positioned to always be visible */}
             {isHovered && (
               <div
-                className={`absolute left-1/2 -translate-x-1/2 w-40 p-2.5 rounded bg-[#101520]/95 border border-[#c8a96e]/40 shadow-[0_12px_30px_rgba(0,0,0,0.85)] backdrop-blur-md pointer-events-none z-50 text-center animate-in fade-in zoom-in-95 duration-150 ${
+                className={`absolute left-1/2 -translate-x-1/2 w-40 p-2.5 rounded bg-[#101520] border border-[#c8a96e]/40 shadow-[0_12px_30px_rgba(0,0,0,0.85)] pointer-events-none z-50 text-center animate-in fade-in zoom-in-95 duration-150 ${
                   coord.y <= 45 ? "top-14" : "bottom-14"
                 }`}
               >
