@@ -300,7 +300,6 @@ export default function UnifiedShowcaseView({
     return charactersList.map((char) => {
       const isActive = char.id === activeCharacterId;
       const accent = (char.element && ELEMENT_DATA[char.element]?.accent) || "#c8a96e";
-      const avatarSrc = char.image || char.imageFallback;
 
       return {
         label: `${char.name} · Lv. ${char.level || 90}${char.inCurrentShowcase === false ? " · Archived" : ""}`,
