@@ -57,6 +57,7 @@ function formatAssetUrl(rawPath: string | undefined): { webp: string; png: strin
 }
 
 let metadataPromise: Promise<Map<number, CharacterAssetMetadata>> | null = null;
+let lastGoodMetadata: Map<number, CharacterAssetMetadata> | null = null;
 let metadataExpiresAt = 0;
 const METADATA_TTL_MS = 6 * 60 * 60 * 1000;
 
@@ -65,8 +66,8 @@ async function loadCharacterMetadata(): Promise<Map<number, CharacterAssetMetada
 
   metadataPromise = (async () => {
     const [avatarsResponse, localesResponse] = await Promise.all([
-      fetch(AVATARS_URL, { next: { revalidate: 21600 } }),
-      fetch(LOCALES_URL, { next: { revalidate: 21600 } }),
+      fetch(AVATARS_URL, { next: { revalidate: 21600 }, signal: AbortSignal.timeout(10000) }),
+      fetch(LOCALES_URL, { next: { revalidate: 21600 }, signal: AbortSignal.timeout(10000) }),
     ]);
 
     if (!avatarsResponse.ok || !localesResponse.ok) {
@@ -133,6 +134,7 @@ async function loadCharacterMetadata(): Promise<Map<number, CharacterAssetMetada
       });
     }
 
+    lastGoodMetadata = result;
     return result;
   })();
 
@@ -143,6 +145,7 @@ async function loadCharacterMetadata(): Promise<Map<number, CharacterAssetMetada
   } catch (error) {
     metadataPromise = null;
     metadataExpiresAt = 0;
+    if (lastGoodMetadata) return lastGoodMetadata;
     throw error;
   }
 }

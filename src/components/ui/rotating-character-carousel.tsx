@@ -27,6 +27,8 @@ const ELEMENT_COLORS: Record<string, { accent: string; bg: string; glow: string 
   Dendro: { accent: "#a8c878", bg: "rgba(168,200,120,.12)", glow: "rgba(168,200,120,.38)" },
 };
 
+type RosterFilter = "all" | "live" | "archived";
+
 export default function RotatingCharacterCarousel({
   characters,
   activeCharacterId,
@@ -34,6 +36,7 @@ export default function RotatingCharacterCarousel({
 }: RotatingCharacterCarouselProps) {
   const [isMobile, setIsMobile] = useState(false);
   const [showCustomizer, setShowCustomizer] = useState(false);
+  const [rosterFilter, setRosterFilter] = useState<RosterFilter>("all");
   const [config, setConfig] = useState<CarouselCustomConfig>(DEFAULT_CAROUSEL_CONFIG);
 
   // Initialize from localStorage if saved
@@ -89,8 +92,27 @@ export default function RotatingCharacterCarousel({
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
+  const liveCount = useMemo(
+    () => characters.filter((c) => c.inCurrentShowcase !== false).length,
+    [characters],
+  );
+  const archivedCount = characters.length - liveCount;
+
+  const filteredCharacters = useMemo(() => {
+    if (archivedCount === 0 || rosterFilter === "all") return characters;
+    if (rosterFilter === "live") {
+      const live = characters.filter((c) => c.inCurrentShowcase !== false);
+      return live.length ? live : characters;
+    }
+    const archived = characters.filter((c) => c.inCurrentShowcase === false);
+    return archived.length ? archived : characters;
+  }, [characters, archivedCount, rosterFilter]);
+
   const activeChar =
-    characters.find((c) => c.id === activeCharacterId) || characters[0];
+    filteredCharacters.find((c) => c.id === activeCharacterId) ||
+    characters.find((c) => c.id === activeCharacterId) ||
+    filteredCharacters[0] ||
+    characters[0];
   const activeElement = ELEMENT_COLORS[activeChar?.element || ""] ?? {
     accent: "#c8a96e",
     bg: "rgba(200,169,110,.12)",
@@ -99,16 +121,19 @@ export default function RotatingCharacterCarousel({
 
   // Prepare items for CircularCarousel from react-bits
   const items = useMemo(() => {
-    return characters.map((char) => ({
+    return filteredCharacters.map((char) => ({
       src: char.image || char.imageFallback || "",
       fallback: char.imageFallback || char.image || "",
       alt: char.name,
       title: char.name,
-      subtitle: char.element || "Character",
+      subtitle:
+        char.inCurrentShowcase === false
+          ? `${char.element || "Character"} · Archived`
+          : char.element || "Character",
       character: char,
       id: char.id,
     }));
-  }, [characters]);
+  }, [filteredCharacters]);
 
   // Responsive adjusted card width and gap
   const effectiveCardWidth = isMobile
@@ -127,7 +152,10 @@ export default function RotatingCharacterCarousel({
               <span className="carousel-eyebrow text-[9px] font-bold tracking-[0.2em] text-[#c8a96e]">
                 CELESTIAL ROSTER
               </span>
-              <span className="text-[9px] font-mono text-[#788496]">({characters.length} CHARACTERS)</span>
+              <span className="text-[9px] font-mono text-[#788496]">
+                ({filteredCharacters.length}
+                {archivedCount > 0 ? ` / ${characters.length} ARCHIVED` : " CHARACTERS"})
+              </span>
             </div>
             <h3 className="carousel-heading text-lg font-medium tracking-tight text-[#edf0f5]">
               Interactive 3D Showcase Deck
@@ -135,8 +163,37 @@ export default function RotatingCharacterCarousel({
           </div>
         </div>
 
-        {/* Right Side Customize Button */}
-        <div className="flex items-center gap-3">
+        {/* Right Side Roster Filter + Customize Button */}
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {archivedCount > 0 && (
+            <div
+              className="flex items-center p-0.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[11px] font-medium"
+              role="group"
+              aria-label="Filter showcase characters"
+            >
+              {(
+                [
+                  { id: "all", label: `All (${characters.length})` },
+                  { id: "live", label: `Live (${liveCount})` },
+                  { id: "archived", label: `Archived (${archivedCount})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setRosterFilter(tab.id)}
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                    rosterFilter === tab.id
+                      ? "bg-[#c8a96e]/20 text-[#f2e2be] border border-[#c8a96e]/40"
+                      : "text-[#929baa] hover:text-white border border-transparent"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => setShowCustomizer((prev) => !prev)}

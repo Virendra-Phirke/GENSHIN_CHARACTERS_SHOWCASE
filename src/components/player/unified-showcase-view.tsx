@@ -6,15 +6,19 @@ import React, { useEffect, useState, useMemo, useRef, useCallback } from "react"
 import {
   Camera,
   Crown,
+  Download,
   Flame,
   RefreshCw,
   ShieldCheck,
   Sparkles,
   Swords,
+  Upload,
   Zap,
 } from "lucide-react";
-import type { PlayerApiError, PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
+import type { PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
 import { SHOWCASE_UID } from "@/lib/constants";
+import { exportArchiveJson, importArchiveJson } from "@/lib/showcase-db";
+import { loadShowcaseWithArchive } from "@/lib/showcase-sync";
 import CelestialBackground from "@/components/ui/celestial-background";
 import GenshinLoader from "@/components/ui/genshin-loader";
 import RotatingCharacterCarousel from "@/components/ui/rotating-character-carousel";
@@ -219,6 +223,9 @@ export default function UnifiedShowcaseView({
   const [loading, setLoading] = useState(true);
   const [failedSplash, setFailedSplash] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [isSyncing, setIsSyncing] = useState(true);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   // Creative UI State
   const buildDetailsGridRef = useRef<HTMLDivElement | null>(null);
@@ -241,7 +248,7 @@ export default function UnifiedShowcaseView({
       const avatarSrc = char.image || char.imageFallback;
 
       return {
-        label: `${char.name} · Lv. ${char.level || 90}`,
+        label: `${char.name} · Lv. ${char.level || 90}${char.inCurrentShowcase === false ? " · Archived" : ""}`,
         active: isActive,
         onClick: () => {
           if (char.id === activeCharacter?.id) return;
@@ -283,42 +290,118 @@ export default function UnifiedShowcaseView({
   useEffect(() => {
     const controller = new AbortController();
 
+    function pickCharacter(
+      showcase: PlayerShowcase,
+      currentId: number | undefined,
+    ): ShowcaseCharacter | null {
+      if (currentId != null) {
+        const match = showcase.characters.find((c) => c.id === currentId);
+        if (match) return match;
+      }
+      return (
+        showcase.characters.find((c) => c.id === initialCharacterId) ||
+        showcase.characters.find((c) => c.id === 10000114) ||
+        showcase.characters[0] ||
+        null
+      );
+    }
+
     async function loadShowcase() {
+      setIsSyncing(true);
       try {
-        const response = await fetch(`/api/player/${SHOWCASE_UID}`, {
-          cache: "no-store",
+        const result = await loadShowcaseWithArchive(SHOWCASE_UID, {
           signal: controller.signal,
+          onCachedData: (cached) => {
+            setProfile(cached);
+            setActiveCharacter((prev) => pickCharacter(cached, prev?.id));
+            setError("");
+            setLoading(false);
+          },
         });
-        const data = await response.json();
-        if (!response.ok) {
-          const failure = data as PlayerApiError;
-          throw new Error(failure.error || "Unable to reach the Enka.Network showcase.");
-        }
 
-        const showcase = data as PlayerShowcase;
-        setProfile(showcase);
-
-        // Find initial character or fallback to Skirk
-        const defaultChar =
-          showcase.characters.find((c) => c.id === initialCharacterId) ||
-          showcase.characters.find((c) => c.id === 10000114) ||
-          showcase.characters[0];
-
-        setActiveCharacter(defaultChar ?? null);
+        setProfile(result.showcase);
+        setActiveCharacter((prev) => pickCharacter(result.showcase, prev?.id));
         setError("");
+
+        if (result.warning) {
+          setSyncNotice(result.warning);
+        } else if (result.added > 0 || result.updated > 0) {
+          const parts: string[] = [];
+          if (result.added > 0) parts.push(`+${result.added} archived`);
+          if (result.updated > 0) parts.push(`${result.updated} updated`);
+          setSyncNotice(`Enka synced · ${parts.join(", ")}`);
+        } else {
+          setSyncNotice(null);
+        }
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
         setProfile(null);
         setActiveCharacter(null);
         setError(err instanceof Error ? err.message : "Showcase connection failed.");
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setIsSyncing(false);
+        }
       }
     }
 
     void loadShowcase();
     return () => controller.abort();
   }, [initialCharacterId, attempt]);
+
+  const handleManualSync = useCallback(() => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    setAttempt((c) => c + 1);
+  }, [isSyncing]);
+
+  const handleExportArchive = useCallback(async () => {
+    try {
+      const json = await exportArchiveJson(SHOWCASE_UID);
+      if (!json) {
+        setSyncNotice("No archived characters available to export yet.");
+        return;
+      }
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `astra-showcase-${SHOWCASE_UID}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setSyncNotice("Exported character archive backup (.json).");
+    } catch {
+      setSyncNotice("Could not export archive backup.");
+    }
+  }, []);
+
+  const handleImportArchive = useCallback(
+    async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) return;
+
+      try {
+        const text = await file.text();
+        const { showcase, imported } = await importArchiveJson(text, SHOWCASE_UID);
+        setProfile(showcase);
+        setActiveCharacter((prev) => {
+          if (prev) {
+            return showcase.characters.find((c) => c.id === prev.id) ?? showcase.characters[0] ?? null;
+          }
+          return showcase.characters[0] ?? null;
+        });
+        setError("");
+        setSyncNotice(`Imported ${imported} character${imported === 1 ? "" : "s"} into archive.`);
+      } catch (err) {
+        setSyncNotice(err instanceof Error ? err.message : "Failed to import backup file.");
+      }
+    },
+    [],
+  );
 
   const elementTheme = useMemo(() => {
     return (
@@ -548,8 +631,8 @@ export default function UnifiedShowcaseView({
           </span>
         </Link>
 
-        {/* Traveler Summary Chips & Share Action */}
-        <div className="flex items-center gap-3 sm:gap-4 text-xs">
+        {/* Traveler Summary Chips, Archive Sync & Share Action */}
+        <div className="flex items-center gap-2 sm:gap-3 text-xs">
           <span className="hidden md:inline text-[#8894a4] tracking-wider text-[10px]">
             TRAVELER: <strong className="text-[#f1f3f7]">{profile.nickname || "Traveler"}</strong>
           </span>
@@ -561,6 +644,53 @@ export default function UnifiedShowcaseView({
           <span className="px-2.5 py-0.5 rounded-full border border-[#c8a96e]/30 bg-[#c8a96e]/10 text-[#f2e2be] text-[10px] font-bold">
             AR <NumberTicker value={profile.adventureRank ?? 60} /> · WL <NumberTicker value={profile.worldLevel ?? 9} />
           </span>
+
+          {syncNotice && (
+            <span
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-[#c8d0de] text-[10px] max-w-[260px] truncate"
+              title={syncNotice}
+            >
+              {syncNotice}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={handleManualSync}
+            disabled={isSyncing}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[11px] font-medium text-[#d8dde6] transition-colors cursor-pointer disabled:opacity-60"
+            title="Sync latest characters from Enka.Network into IndexedDB archive"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-[#c8a96e] ${isSyncing ? "animate-spin" : ""}`} />
+            <span className="hidden md:inline">{isSyncing ? "Syncing" : "Sync"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportArchive}
+            className="hidden sm:flex items-center justify-center p-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[#b0b7c6] hover:text-white transition-colors cursor-pointer"
+            title="Export IndexedDB character archive (.json)"
+            aria-label="Export character archive backup"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            className="hidden sm:flex items-center justify-center p-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[#b0b7c6] hover:text-white transition-colors cursor-pointer"
+            title="Import character archive backup (.json)"
+            aria-label="Import character archive backup"
+          >
+            <Upload className="w-3.5 h-3.5" />
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportArchive}
+            className="hidden"
+          />
 
           {/* Feature 5: 4K Showcase Card Studio Modal Trigger */}
           <button
@@ -685,7 +815,9 @@ export default function UnifiedShowcaseView({
                 <div className="relative z-10">
                   <div className="eyebrow flex items-center gap-2 text-[9px] font-bold tracking-[0.22em] text-[#c8a96e]" style={{ animation: "fadeSlideUp 500ms 0ms both" }}>
                     <span className="eyebrow-line w-6 h-[1px] bg-[#c8a96e]" />
-                    CHARACTER DOSSIER · LIVE IN-GAME BUILD
+                    {activeCharacter.inCurrentShowcase === false
+                      ? `CHARACTER DOSSIER · ARCHIVED BUILD${activeCharacter.updatedAt ? ` (${activeCharacter.updatedAt.slice(0, 10)})` : ""}`
+                      : "CHARACTER DOSSIER · LIVE IN-GAME BUILD"}
                   </div>
 
                   <div className="character-title-row flex items-center justify-between gap-4">

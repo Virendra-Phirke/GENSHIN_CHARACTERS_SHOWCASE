@@ -65,6 +65,7 @@ type EnkaRelicStore = {
 };
 
 let relicStorePromise: Promise<EnkaRelicStore> | null = null;
+let lastGoodRelicStore: EnkaRelicStore | null = null;
 let relicStoreExpiresAt = 0;
 const RELIC_STORE_TTL = 6 * 60 * 60 * 1000;
 
@@ -72,9 +73,12 @@ async function getRelicStore(): Promise<EnkaRelicStore> {
   if (relicStorePromise && Date.now() < relicStoreExpiresAt) return relicStorePromise;
   relicStorePromise = fetch("https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/gi/relics.json", {
     next: { revalidate: 21600 },
+    signal: AbortSignal.timeout(10000),
   }).then(async (response) => {
     if (!response.ok) throw new Error("Relic metadata unavailable");
-    return (await response.json()) as EnkaRelicStore;
+    const parsed = (await response.json()) as EnkaRelicStore;
+    lastGoodRelicStore = parsed;
+    return parsed;
   });
   relicStoreExpiresAt = Date.now() + RELIC_STORE_TTL;
   try {
@@ -82,11 +86,13 @@ async function getRelicStore(): Promise<EnkaRelicStore> {
   } catch (error) {
     relicStorePromise = null;
     relicStoreExpiresAt = 0;
+    if (lastGoodRelicStore) return lastGoodRelicStore;
     throw error;
   }
 }
 
 let textMapPromise: Promise<TextMap> | null = null;
+let lastGoodTextMap: TextMap | null = null;
 let textMapExpiresAt = 0;
 const TEXT_MAP_TTL = 6 * 60 * 60 * 1000;
 
@@ -94,10 +100,13 @@ async function getEnglishTextMap(): Promise<TextMap> {
   if (textMapPromise && Date.now() < textMapExpiresAt) return textMapPromise;
   textMapPromise = fetch("https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/gi/locs.json", {
     next: { revalidate: 21600 },
+    signal: AbortSignal.timeout(10000),
   }).then(async (response) => {
     if (!response.ok) throw new Error("Localization metadata unavailable");
     const locales = (await response.json()) as { en?: TextMap };
-    return locales.en ?? {};
+    const en = locales.en ?? {};
+    lastGoodTextMap = en;
+    return en;
   });
   textMapExpiresAt = Date.now() + TEXT_MAP_TTL;
   try {
@@ -105,6 +114,7 @@ async function getEnglishTextMap(): Promise<TextMap> {
   } catch (error) {
     textMapPromise = null;
     textMapExpiresAt = 0;
+    if (lastGoodTextMap) return lastGoodTextMap;
     throw error;
   }
 }
@@ -494,8 +504,8 @@ async function normalizeCharacter(character: EnkaCharacter, textMap: TextMap, re
   };
 }
 
-const cache = new Map<string, { expiresAt: number; data: PlayerShowcase }>();
-const inFlightRequests = new Map<string, Promise<PlayerShowcase>>();
+const cache = new Map<string, { expiresAt: number; data: PlayerShowcase; ttl: number }>();
+const inFlightRequests = new Map<string, Promise<{ payload: PlayerShowcase; ttl: number }>>();
 const CACHE_FALLBACK_SECONDS = 60;
 const MAX_CACHE_SECONDS = 60 * 60;
 
@@ -568,6 +578,13 @@ async function fetchAndNormalizeShowcase(uid: string): Promise<{ payload: Player
       );
     }
 
+    const metadataComplete =
+      Object.keys(textMap).length > 0 &&
+      Boolean(relicStore.Items) &&
+      characters.every((c) => !c.name.startsWith("Character #"));
+
+    const ttl = Math.min(Math.max(readNumber(raw.ttl) ?? CACHE_FALLBACK_SECONDS, 15), MAX_CACHE_SECONDS);
+
     const payload: PlayerShowcase = {
       uid,
       nickname: raw.playerInfo.nickname,
@@ -576,10 +593,13 @@ async function fetchAndNormalizeShowcase(uid: string): Promise<{ payload: Player
       signature: raw.playerInfo.signature,
       characters,
       fetchedAt: new Date().toISOString(),
+      upstreamTtl: ttl,
+      metadataComplete,
+      liveCharacterIds: characters.map((character) => character.id),
     };
 
-    const ttl = Math.min(Math.max(readNumber(raw.ttl) ?? CACHE_FALLBACK_SECONDS, 15), MAX_CACHE_SECONDS);
-    cache.set(uid, { data: payload, expiresAt: Date.now() + ttl * 1000 });
+    const effectiveCacheSeconds = metadataComplete ? ttl : Math.min(ttl, 10);
+    cache.set(uid, { data: payload, expiresAt: Date.now() + effectiveCacheSeconds * 1000, ttl });
     return { payload, ttl };
   } finally {
     clearTimeout(timeout);
@@ -604,18 +624,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ uid
       headers: {
         "Cache-Control": "public, s-maxage=30, max-age=30, stale-while-revalidate=120",
         "X-Showcase-Cache": "HIT",
+        "X-Upstream-TTL": String(cached.ttl),
       },
     });
   }
 
   let promise = inFlightRequests.get(uid);
-  let ttl = CACHE_FALLBACK_SECONDS;
 
   if (!promise) {
-    const task = fetchAndNormalizeShowcase(uid).then((res) => {
-      ttl = res.ttl;
-      return res.payload;
-    });
+    const task = fetchAndNormalizeShowcase(uid);
     inFlightRequests.set(uid, task);
     promise = task.finally(() => {
       inFlightRequests.delete(uid);
@@ -623,7 +640,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ uid
   }
 
   try {
-    const payload = await promise;
+    const { payload, ttl } = await promise;
     return NextResponse.json(payload, {
       headers: {
         "Cache-Control": "public, s-maxage=30, max-age=30, stale-while-revalidate=120",

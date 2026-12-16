@@ -60,6 +60,12 @@ export type ShowcaseCharacter = {
   stats: BuildStat[];
   talents: TalentInfo[];
   constellations: ConstellationInfo[];
+  firstSeenAt?: string;
+  updatedAt?: string;
+  lastSeenInEnkaAt?: string;
+  inCurrentShowcase?: boolean;
+  showcaseSlotOrder?: number;
+  buildHash?: string;
 };
 
 export type PlayerShowcase = {
@@ -70,6 +76,10 @@ export type PlayerShowcase = {
   signature?: string;
   characters: ShowcaseCharacter[];
   fetchedAt: string;
+  upstreamTtl?: number;
+  metadataComplete?: boolean;
+  liveCharacterIds?: number[];
+  archivedCount?: number;
 };
 
 export type PlayerApiError = {

@@ -14,7 +14,8 @@ import {
   Swords,
   Zap,
 } from "lucide-react";
-import type { PlayerApiError, PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
+import type { PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
+import { loadShowcaseWithArchive } from "@/lib/showcase-sync";
 import CelestialBackground from "@/components/ui/celestial-background";
 import GlowCursor from "@/components/GlowCursor";
 import { NumberTicker, SmartNumberTicker } from "@/components/ui/number-ticker";
@@ -118,21 +119,23 @@ export default function CharacterBuildPage({ uid, characterId }: Props) {
 
     async function loadBuild() {
       try {
-        const response = await fetch(`/api/player/${uid}`, {
-          cache: "no-store",
+        const result = await loadShowcaseWithArchive(uid, {
           signal: controller.signal,
+          onCachedData: (cached) => {
+            const cachedChar = cached.characters.find((entry) => entry.id === characterId);
+            if (cachedChar) {
+              setProfile(cached);
+              setCharacter(cachedChar);
+              setError("");
+              setLoading(false);
+            }
+          },
         });
-        const data = await response.json();
-        if (!response.ok) {
-          const failure = data as PlayerApiError;
-          throw new Error(failure.error || "We couldn't load this character build.");
-        }
 
-        const showcase = data as PlayerShowcase;
-        const selected = showcase.characters.find((entry) => entry.id === characterId);
-        if (!selected) throw new Error("This character is not part of the player's current public showcase.");
+        const selected = result.showcase.characters.find((entry) => entry.id === characterId);
+        if (!selected) throw new Error("This character is not part of the player's showcase or archive.");
 
-        setProfile(showcase);
+        setProfile(result.showcase);
         setCharacter(selected);
         setError("");
       } catch (err) {

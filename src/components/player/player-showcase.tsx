@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight, RefreshCw, ShieldCheck, Sparkles, Swords } from "lucide-react";
-import type { PlayerApiError, PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
+import type { PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
+import { loadShowcaseWithArchive } from "@/lib/showcase-sync";
 import { NumberTicker } from "@/components/ui/number-ticker";
 
 type Props = { uid: string };
@@ -63,13 +64,15 @@ export default function PlayerShowcase({ uid }: Props) {
 
     async function fetchProfile() {
       try {
-        const response = await fetch(`/api/player/${uid}`, { cache: "no-store", signal: controller.signal });
-        const data = await response.json();
-        if (!response.ok) {
-          const failure = data as PlayerApiError;
-          throw new Error(failure.error || "We couldn't load this showcase.");
-        }
-        setProfile(data as PlayerShowcase);
+        const result = await loadShowcaseWithArchive(uid, {
+          signal: controller.signal,
+          onCachedData: (cached) => {
+            setProfile(cached);
+            setError("");
+            setLoading(false);
+          },
+        });
+        setProfile(result.showcase);
         setError("");
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
@@ -155,7 +158,10 @@ export default function PlayerShowcase({ uid }: Props) {
                 <span className="eyebrow">CHARACTER ROSTER</span>
                 <h2>Featured builds <span>({profile.characters.length})</span></h2>
               </div>
-              <span className="collection-note">Live Enka.Network public showcase data</span>
+              <span className="collection-note">
+                IndexedDB archive synced with Enka.Network
+                {profile.archivedCount ? ` · ${profile.archivedCount} archived` : ""}
+              </span>
             </div>
 
             <div className="character-grid">
