@@ -209,6 +209,8 @@ export default function CharacterBuildPage({ uid, characterId }: Props) {
         glow={1.3}
         hotspot={0.8}
         clickBurst={true}
+        quality="medium"
+        maxDevicePixelRatio={1.5}
         className="pointer-events-none fixed inset-0 z-[9999] w-screen h-screen overflow-hidden"
       />
 

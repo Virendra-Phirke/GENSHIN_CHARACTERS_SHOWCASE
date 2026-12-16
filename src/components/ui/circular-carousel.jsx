@@ -622,6 +622,11 @@ const CircularCarousel = ({
       const angle = state.angle + spinOffset;
       const R = s.radius * swell;
 
+      // Skip redundant GPU transform & CSS custom property writes when camera/ring didn't move
+      const renderKey = `${angle.toFixed(4)}|${state.yaw.toFixed(4)}|${state.pitch.toFixed(4)}|${R.toFixed(2)}|${s.count}|${Boolean(state.intro)}`;
+      if (state.lastRenderKey === renderKey) return;
+      state.lastRenderKey = renderKey;
+
       if (s.axis === 'x') {
         camera.style.transform = `translate3d(0, 0, ${-R}px) rotateY(${s.tilt + state.yaw}deg) rotateX(${state.pitch}deg)`;
         ring.style.transform = `rotateX(${-angle}deg)`;
@@ -744,13 +749,10 @@ const CircularCarousel = ({
   }, []);
 
   useLayoutEffect(() => {
+    stateRef.current.lastRenderKey = null;
     measureRef.current();
     wakeRef.current();
-  }, [radius, cardW, cardH, tiltValue, perspective, preset, captions, count]);
-
-  useEffect(() => {
-    wakeRef.current();
-  });
+  }, [radius, cardW, cardH, tiltValue, perspective, preset, captions, count, direction, autoplay, speed]);
 
   const focusIndex = useCallback(index => {
     const state = stateRef.current;

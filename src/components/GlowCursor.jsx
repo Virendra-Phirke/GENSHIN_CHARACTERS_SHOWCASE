@@ -551,8 +551,14 @@ const GlowCursor = ({
     };
 
     let resizePending = false;
+    let cachedRect = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    const updateCachedRect = () => {
+      cachedRect = container.getBoundingClientRect();
+    };
+
     const applyResize = () => {
       const s = settingsRef.current;
+      updateCachedRect();
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
       const ratio = Math.min(window.devicePixelRatio || 1, Math.max(0.5, s.maxDevicePixelRatio || 2));
@@ -854,10 +860,9 @@ const GlowCursor = ({
     };
 
     const onPointerMove = event => {
-      const rect = container.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-      const inside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height;
+      const x = event.clientX - cachedRect.left;
+      const y = event.clientY - cachedRect.top;
+      const inside = x >= 0 && y >= 0 && x <= cachedRect.width && y <= cachedRect.height;
       if (!inside) {
         if (state.pointer.inside) {
           state.pointer.inside = false;
@@ -884,10 +889,9 @@ const GlowCursor = ({
     const onPointerDown = event => {
       const s = settingsRef.current;
       if (!s.clickBurst || !s.enabled) return;
-      const rect = container.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-      if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
+      const x = event.clientX - cachedRect.left;
+      const y = event.clientY - cachedRect.top;
+      if (x < 0 || y < 0 || x > cachedRect.width || y > cachedRect.height) return;
       state.bursts.push([x, y]);
       wake();
     };
@@ -918,6 +922,7 @@ const GlowCursor = ({
     intersection.observe(container);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('scroll', updateCachedRect, { passive: true });
     document.documentElement.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibility);
     resize();
@@ -930,6 +935,7 @@ const GlowCursor = ({
       intersection.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('scroll', updateCachedRect);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       release();

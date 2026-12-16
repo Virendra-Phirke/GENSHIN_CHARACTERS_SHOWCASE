@@ -197,10 +197,10 @@ export default function RotatingCharacterCarousel({
           <button
             type="button"
             onClick={() => setShowCustomizer((prev) => !prev)}
-            className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-medium transition-all duration-300 shadow-sm ${
+            className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-medium transition-[background-color,border-color,color,box-shadow] duration-200 shadow-sm ${
               showCustomizer
-                ? "bg-[#c8a96e]/20 border-[#c8a96e] text-[#f2e2be] shadow-[0_0_16px_rgba(200,169,110,0.3)] ring-1 ring-[#c8a96e]/40 backdrop-blur-xl"
-                : "bg-white/[0.04] backdrop-blur-xl border-white/[0.08] text-[#b0b7c6] hover:text-white hover:border-white/20 hover:bg-white/[0.08]"
+                ? "bg-[#c8a96e]/20 border-[#c8a96e] text-[#f2e2be] shadow-[0_0_16px_rgba(200,169,110,0.3)] ring-1 ring-[#c8a96e]/40"
+                : "bg-[#111722]/85 border-white/[0.08] text-[#b0b7c6] hover:text-white hover:border-white/20 hover:bg-[#171f2e]"
             }`}
             title="Modify 3D Circular Carousel settings"
           >
@@ -229,10 +229,13 @@ export default function RotatingCharacterCarousel({
 
       {/* 3D Panorama CircularCarousel Stage */}
       <div className="relative w-full h-[520px] sm:h-[600px] lg:h-[640px] flex items-center justify-center">
-        {/* Ambient Element Backdrop Glow */}
+        {/* Ambient Element Backdrop Glow (smooth multi-stop radial gradient, zero filter blur stall) */}
         <div
-          className="carousel-ambient-stage absolute inset-x-0 top-1/2 -translate-y-1/2 h-[340px] w-full max-w-4xl mx-auto rounded-full blur-[100px] pointer-events-none transition-all duration-700 opacity-40"
-          style={{ background: activeElement.glow }}
+          className="carousel-ambient-stage absolute inset-x-0 top-1/2 -translate-y-1/2 h-[380px] w-full max-w-4xl mx-auto rounded-full pointer-events-none transition-opacity duration-500 opacity-80"
+          style={{
+            background: `radial-gradient(ellipse 58% 52% at 50% 50%, ${activeElement.glow} 0%, ${activeElement.bg} 45%, transparent 72%)`,
+            transform: "translateY(-50%) translateZ(0)",
+          }}
         />
 
         <div className="w-full h-full relative z-10">

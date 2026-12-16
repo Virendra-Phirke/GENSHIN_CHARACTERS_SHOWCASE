@@ -239,11 +239,15 @@ export default function UnifiedShowcaseView({
   const [prevElement, setPrevElement] = useState<string>("");
   const transitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const charactersList = profile?.characters;
+  const activeCharacterId = activeCharacter?.id;
+  const activeCharacterElement = activeCharacter?.element;
+
   // Character Dock items for React Bits Dock (macOS-style magnification dock on left)
   const dockItems = useMemo(() => {
-    if (!profile?.characters) return [];
-    return profile.characters.map((char) => {
-      const isActive = char.id === activeCharacter?.id;
+    if (!charactersList) return [];
+    return charactersList.map((char) => {
+      const isActive = char.id === activeCharacterId;
       const accent = (char.element && ELEMENT_DATA[char.element]?.accent) || "#c8a96e";
       const avatarSrc = char.image || char.imageFallback;
 
@@ -251,8 +255,8 @@ export default function UnifiedShowcaseView({
         label: `${char.name} · Lv. ${char.level || 90}${char.inCurrentShowcase === false ? " · Archived" : ""}`,
         active: isActive,
         onClick: () => {
-          if (char.id === activeCharacter?.id) return;
-          setPrevElement(activeCharacter?.element ?? "");
+          if (char.id === activeCharacterId) return;
+          setPrevElement(activeCharacterElement ?? "");
           setIsTransitioning(true);
           if (transitionTimer.current) clearTimeout(transitionTimer.current);
           transitionTimer.current = setTimeout(() => {
@@ -285,7 +289,7 @@ export default function UnifiedShowcaseView({
         ),
       };
     });
-  }, [profile?.characters, activeCharacter?.id, activeCharacter?.element]);
+  }, [charactersList, activeCharacterId, activeCharacterElement]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -766,11 +770,11 @@ export default function UnifiedShowcaseView({
           className="dossier-animate-entry mt-6"
           style={{
             opacity: isTransitioning ? 0 : 1,
-            transform: isTransitioning ? "scale(0.97) blur(4px)" : "scale(1)",
-            filter: isTransitioning ? "blur(4px)" : "none",
+            transform: isTransitioning ? "scale(0.985) translateZ(0)" : "scale(1) translateZ(0)",
+            willChange: isTransitioning ? "opacity, transform" : "auto",
             transition: isTransitioning
               ? "none"
-              : "opacity 400ms ease-out, transform 400ms cubic-bezier(0.34,1.56,0.64,1), filter 400ms ease-out",
+              : "opacity 360ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)",
           }}
         >
           {/* Hero Banner: Borderless Centered Splash Art + Metadata */}
@@ -1415,6 +1419,8 @@ export default function UnifiedShowcaseView({
         glow={1.3}
         hotspot={0.8}
         clickBurst={true}
+        quality="medium"
+        maxDevicePixelRatio={1.5}
         className="pointer-events-none fixed inset-0 z-[9999] w-screen h-screen overflow-hidden"
       />
 

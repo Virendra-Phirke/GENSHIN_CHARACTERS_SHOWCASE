@@ -43,14 +43,14 @@ export default function CelestialBackground({
     if (!ctx) return;
 
     let animId: number;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    let width = (canvas.width = window.innerWidth * dpr);
-    let height = (canvas.height = window.innerHeight * dpr);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    let width = (canvas.width = Math.round(window.innerWidth * dpr));
+    let height = (canvas.height = Math.round(window.innerHeight * dpr));
 
     const handleResize = () => {
       if (!canvas) return;
-      width = canvas.width = window.innerWidth * dpr;
-      height = canvas.height = window.innerHeight * dpr;
+      width = canvas.width = Math.round(window.innerWidth * dpr);
+      height = canvas.height = Math.round(window.innerHeight * dpr);
     };
     window.addEventListener("resize", handleResize);
 
@@ -202,6 +202,11 @@ export default function CelestialBackground({
     const particles: Particle[] = Array.from({ length: particleCount }, () => spawnParticle());
 
     let tick = 0;
+    let lastFrameTime = performance.now();
+    const electroArcMaxDist = 75 * dpr;
+    const electroArcMaxDistSq = electroArcMaxDist * electroArcMaxDist;
+    const mouseMaxDist = 120 * dpr;
+    const mouseMaxDistSq = mouseMaxDist * mouseMaxDist;
 
     // =========================================================================
     // ELEMENTAL SHAPE DRAWING HELPERS (zero shadowBlur for 120fps scroll)
@@ -414,12 +419,14 @@ export default function CelestialBackground({
     // =========================================================================
     // MAIN RENDER LOOP
     // =========================================================================
-    const render = () => {
-      tick += 1;
+    const render = (now: number) => {
+      const dtScale = Math.min(Math.max((now - lastFrameTime) / 16.667, 0.25), 2);
+      lastFrameTime = now;
+      tick += dtScale;
       ctx.clearRect(0, 0, width, height);
 
       // Connect Electro lightning arcs between close particles
-      if (normElement === "electro" && tick % 2 === 0) {
+      if (normElement === "electro" && Math.floor(tick) % 2 === 0) {
         ctx.save();
         ctx.lineWidth = 0.8 * dpr;
         for (let i = 0; i < particles.length; i++) {
@@ -428,9 +435,10 @@ export default function CelestialBackground({
             if (!particles[j].isSpecial) continue;
             const dx = particles[i].x - particles[j].x;
             const dy = particles[i].y - particles[j].y;
-            const dist = Math.hypot(dx, dy);
-            if (dist < 75 * dpr) {
-              const alpha = (1 - dist / (75 * dpr)) * 0.6;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < electroArcMaxDistSq) {
+              const dist = Math.sqrt(distSq);
+              const alpha = (1 - dist / electroArcMaxDist) * 0.6;
               ctx.strokeStyle = `rgba(192, 132, 252, ${alpha})`;
               // Jagged lightning segment
               const midX = (particles[i].x + particles[j].x) / 2 + (Math.random() - 0.5) * 12 * dpr;
@@ -448,7 +456,7 @@ export default function CelestialBackground({
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        p.life += 1;
+        p.life += dtScale;
 
         // Life cycle respawn
         if (p.life > p.maxLife) {
@@ -458,28 +466,28 @@ export default function CelestialBackground({
           continue;
         }
 
-        // Apply physical motion
-        p.rotation += p.vRot;
+        // Apply physical motion normalized across 60/120/144Hz monitors
+        p.rotation += p.vRot * dtScale;
 
         // Sinusoidal wobble
-        const wobble = Math.sin(tick * p.wobbleSpeed + p.wobbleOffset) * p.wobbleAmp * dpr;
+        const wobble = Math.sin(tick * p.wobbleSpeed + p.wobbleOffset) * p.wobbleAmp * dpr * dtScale;
         if (normElement === "anemo") {
-          p.x += p.vx;
-          p.y += p.vy + wobble;
+          p.x += p.vx * dtScale;
+          p.y += p.vy * dtScale + wobble;
         } else {
-          p.x += p.vx + wobble;
-          p.y += p.vy;
+          p.x += p.vx * dtScale + wobble;
+          p.y += p.vy * dtScale;
         }
 
         // Interactive mouse disturbance
         if (mouse.active) {
           const dx = p.x - mouse.x;
           const dy = p.y - mouse.y;
-          const dist = Math.hypot(dx, dy);
-          const maxDist = 120 * dpr;
+          const distSq = dx * dx + dy * dy;
 
-          if (dist < maxDist && dist > 0) {
-            const force = (1 - dist / maxDist) * 3.5 * dpr;
+          if (distSq < mouseMaxDistSq && distSq > 0) {
+            const dist = Math.sqrt(distSq);
+            const force = (1 - dist / mouseMaxDist) * 3.5 * dpr * dtScale;
             if (normElement === "electro") {
               // Electro sparks arc toward cursor
               p.x -= (dx / dist) * force * 0.8;
@@ -567,6 +575,7 @@ export default function CelestialBackground({
       if (document.hidden) {
         cancelAnimationFrame(animId);
       } else {
+        lastFrameTime = performance.now();
         animId = requestAnimationFrame(render);
       }
     };
