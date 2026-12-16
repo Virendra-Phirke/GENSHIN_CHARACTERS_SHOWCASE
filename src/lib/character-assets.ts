@@ -29,6 +29,8 @@ export type CharacterAssetMetadata = {
   rarity?: number;
   splashUrl: string;
   fallbackUrl: string;
+  iconUrl: string;
+  iconFallback: string;
   skills?: SkillAsset[];
   constellations?: ConstellationAsset[];
 };
@@ -129,6 +131,8 @@ async function loadCharacterMetadata(): Promise<Map<number, CharacterAssetMetada
         rarity: avatar.QualityType === "QUALITY_ORANGE" ? 5 : avatar.QualityType === "QUALITY_PURPLE" ? 4 : undefined,
         splashUrl: `https://static.nanoka.cc/assets/gi/UI_Gacha_AvatarImg_${internalName}.webp`,
         fallbackUrl: `/api/proxy-image?url=${encodeURIComponent(`https://enka.network/ui/UI_Gacha_AvatarImg_${internalName}.png`)}`,
+        iconUrl: `https://static.nanoka.cc/assets/gi/UI_AvatarIcon_${internalName}.webp`,
+        iconFallback: `/api/proxy-image?url=${encodeURIComponent(`https://enka.network/ui/UI_AvatarIcon_${internalName}.png`)}&w=96&q=75`,
         skills,
         constellations,
       });

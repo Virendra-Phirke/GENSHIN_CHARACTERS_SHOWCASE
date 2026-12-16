@@ -476,6 +476,8 @@ async function normalizeCharacter(character: EnkaCharacter, textMap: TextMap, re
     element: metadata?.element,
     image: metadata?.splashUrl,
     imageFallback: metadata?.fallbackUrl,
+    iconUrl: metadata?.iconUrl,
+    iconFallback: metadata?.iconFallback,
     level: readNumber(character.propMap?.["4001"]?.ival ?? character.propMap?.["4001"]?.val),
     friendship: readNumber(character.fetterInfo?.expLevel),
     constellation: activatedConstellationCount,

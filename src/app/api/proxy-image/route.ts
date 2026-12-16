@@ -40,6 +40,13 @@ export async function GET(req: NextRequest) {
     Number.isFinite(widthParam) && widthParam > 0
       ? Math.min(Math.max(Math.round(widthParam), 64), 1600)
       : undefined;
+  const qualityParam = Number(req.nextUrl.searchParams.get("q"));
+  const targetQuality =
+    Number.isFinite(qualityParam) && qualityParam > 0
+      ? Math.min(Math.max(Math.round(qualityParam), 50), 92)
+      : targetWidth
+        ? 82
+        : 90;
 
   try {
     const parsed = new URL(url);
@@ -82,7 +89,7 @@ export async function GET(req: NextRequest) {
         ? sharp(inputBuffer).resize({ width: targetWidth, withoutEnlargement: true })
         : sharp(inputBuffer);
       const webpBuffer = await pipeline
-        .webp({ quality: targetWidth ? 84 : 90, alphaQuality: 100 })
+        .webp({ quality: targetQuality, alphaQuality: 95, effort: 4 })
         .toBuffer();
 
       return new NextResponse(new Uint8Array(webpBuffer), {

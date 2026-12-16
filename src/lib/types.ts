@@ -46,6 +46,8 @@ export type ShowcaseCharacter = {
   critValue?: number;
   image?: string;
   imageFallback?: string;
+  iconUrl?: string;
+  iconFallback?: string;
   weapon?: {
     name?: string;
     level?: number;
