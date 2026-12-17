@@ -10,7 +10,7 @@
   flex-direction: column;
   align-items: center;
   gap: var(--dock-gap);
-  max-height: 76vh;
+  max-height: min(68vh, calc(100vh - 140px));
   overflow-y: auto;
   overflow-x: hidden;
   padding: 6px;

@@ -1,6 +1,7 @@
 import React from 'react';
 
 export interface DockItem {
+  id?: string | number;
   icon?: React.ReactNode;
   label?: string;
   onClick?: () => void;

@@ -324,10 +324,11 @@ export default function UnifiedShowcaseView({
       const accent = (char.element && ELEMENT_DATA[char.element]?.accent) || "#c8a96e";
 
       return {
+        id: char.id,
         label: `${char.name} · Lv. ${char.level || 90}${char.inCurrentShowcase === false ? " · Archived" : ""}`,
         active: isActive,
         onClick: () => switchCharacter(char),
-        icon: <DockAvatarIcon character={char} accent={accent} />,
+        icon: <DockAvatarIcon key={char.id} character={char} accent={accent} />,
       };
     });
   }, [charactersList, activeCharacterId, switchCharacter]);

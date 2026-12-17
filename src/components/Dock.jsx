@@ -36,14 +36,22 @@ export default function Dock({
 
           return (
             <button
-              key={item.label || index}
+              key={item.id ?? item.label ?? index}
               type="button"
               disabled={item.disabled}
               aria-label={typeof item.label === 'string' ? item.label : undefined}
               aria-current={item.active ? 'true' : undefined}
               title={showLabels && typeof item.label === 'string' ? item.label : undefined}
               className={`astra-dock__item${item.active ? ' is-active' : ''}${item.className ? ` ${item.className}` : ''}`}
-              onClick={item.disabled ? undefined : item.onClick}
+              onClick={
+                item.disabled
+                  ? undefined
+                  : (event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      item.onClick?.();
+                    }
+              }
             >
               <span className="astra-dock__icon">{item.icon}</span>
               {showIndicators && item.active ? <span className="astra-dock__dot" aria-hidden="true" /> : null}
