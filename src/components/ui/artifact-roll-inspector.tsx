@@ -17,14 +17,8 @@ export default function ArtifactRollInspector({ artifact }: ArtifactRollInspecto
   return (
     <div className="artifact-inspector-wrapper mt-3 pt-2.5 border-t border-white/5 text-[9px] relative select-none">
       <div className="flex items-center justify-between gap-2">
-        {/* Tier Badge + RV% */}
+        {/* RV% Score */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span
-            className={`px-1.5 py-0.5 rounded border text-[8px] font-bold tracking-wider uppercase ${score.tierBorder} ${score.tierBg}`}
-            style={{ color: score.tierColor }}
-          >
-            {score.tierLabel}
-          </span>
           {score.rvPercent > 0 && (
             <span
               className="px-1.5 py-0.5 rounded border border-emerald-400/30 bg-emerald-400/10 text-[8px] font-mono font-bold text-emerald-300"

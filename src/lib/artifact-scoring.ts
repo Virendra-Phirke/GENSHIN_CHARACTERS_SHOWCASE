@@ -37,10 +37,6 @@ export type ArtifactScoreSummary = {
   totalPips: number;
   usefulPips: number;
   efficiency: number;
-  tierLabel: string;
-  tierColor: string;
-  tierBorder: string;
-  tierBg: string;
   substatDetails: SubstatRollDetail[];
 };
 
@@ -104,38 +100,12 @@ export function scoreArtifact(artifact: ShowcaseArtifact): ArtifactScoreSummary 
   const maxRollBudget = rarity < 5 ? 7 : 9;
   const efficiency = Math.min(Math.round((rvPercent / (maxRollBudget * 100)) * 100), 100);
 
-  let tierLabel = "Solid Piece";
-  let tierColor = "#78bce9";
-  let tierBorder = "border-[#78bce9]/40";
-  let tierBg = "bg-[#78bce9]/10";
-
-  if (cv >= 42 || rvPercent >= 680) {
-    tierLabel = "God Roll (Unicorn)";
-    tierColor = "#ff7be5";
-    tierBorder = "border-[#ff7be5]/60 shadow-[0_0_12px_rgba(255,123,229,0.35)]";
-    tierBg = "bg-[#ff7be5]/15";
-  } else if (cv >= 35 || rvPercent >= 560) {
-    tierLabel = "Outstanding (S-Tier)";
-    tierColor = "#f5d070";
-    tierBorder = "border-[#f5d070]/60 shadow-[0_0_10px_rgba(245,208,112,0.3)]";
-    tierBg = "bg-[#f5d070]/15";
-  } else if (cv >= 28 || rvPercent >= 440) {
-    tierLabel = "Great Roll (A-Tier)";
-    tierColor = "#b99be9";
-    tierBorder = "border-[#b99be9]/50 shadow-[0_0_8px_rgba(185,155,233,0.25)]";
-    tierBg = "bg-[#b99be9]/12";
-  }
-
   return {
     critValue: cv,
     rvPercent,
     totalPips,
     usefulPips,
     efficiency,
-    tierLabel,
-    tierColor,
-    tierBorder,
-    tierBg,
     substatDetails,
   };
 }
