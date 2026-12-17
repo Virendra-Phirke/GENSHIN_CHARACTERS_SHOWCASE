@@ -56,14 +56,46 @@ export default function BuildHistoryModal({
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
-    readCharacterSnapshots(uid, character.id).then((list) => {
+    const controller = new AbortController();
+
+    async function loadAllSnapshots() {
+      const [localList, remoteList] = await Promise.all([
+        readCharacterSnapshots(uid, character.id).catch(() => [] as BuildSnapshotRecord[]),
+        fetch(`/api/player/${uid}/character/${character.id}/snapshots`, {
+          cache: "no-store",
+          signal: controller.signal,
+        })
+          .then(async (res) => {
+            if (!res.ok) return [] as BuildSnapshotRecord[];
+            const data = (await res.json()) as { snapshots?: BuildSnapshotRecord[] };
+            return Array.isArray(data.snapshots) ? data.snapshots : [];
+          })
+          .catch(() => [] as BuildSnapshotRecord[]),
+      ]);
+
       if (!active) return;
-      setSnapshots(list);
-      setSelectedKey(list[0]?.snapshotKey ?? "");
+
+      // Merge Neon + IndexedDB snapshots, deduplicating by buildHash
+      const byHash = new Map<string, BuildSnapshotRecord>();
+      for (const snap of [...remoteList, ...localList]) {
+        if (!snap?.buildHash) continue;
+        if (!byHash.has(snap.buildHash)) {
+          byHash.set(snap.buildHash, snap);
+        }
+      }
+
+      const merged = Array.from(byHash.values()).sort((a, b) =>
+        b.capturedAt.localeCompare(a.capturedAt),
+      );
+      setSnapshots(merged);
+      setSelectedKey(merged[0]?.snapshotKey ?? "");
       setLoading(false);
-    });
+    }
+
+    void loadAllSnapshots();
     return () => {
       active = false;
+      controller.abort();
     };
   }, [isOpen, uid, character.id]);
 

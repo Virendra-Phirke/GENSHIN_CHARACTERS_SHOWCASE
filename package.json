@@ -7,15 +7,19 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@animate-ui/react": "^2.0.0",
     "@base-ui/react": "^1.9.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@types/html2canvas": "^0.5.35",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
+    "drizzle-orm": "^0.45.4",
     "framer-motion": "^14.14.0",
     "html2canvas": "^1.4.1",
     "lucide-react": "^0.468.0",
@@ -33,6 +37,7 @@
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.1",
     "eslint-config-next": "^16.4.6",
     "tailwindcss": "^4.1.18",

@@ -9,6 +9,12 @@ import type {
 } from "@/lib/types";
 import { getCharacterAssetMetadata } from "@/lib/character-assets";
 import { SHOWCASE_UID } from "@/lib/constants";
+import { isNeonConfigured } from "@/db";
+import {
+  markNeonShowcaseEmpty,
+  mergeShowcaseIntoNeon,
+  readShowcaseFromNeon,
+} from "@/lib/neon-archive";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -587,7 +593,7 @@ async function fetchAndNormalizeShowcase(uid: string): Promise<{ payload: Player
 
     const ttl = Math.min(Math.max(readNumber(raw.ttl) ?? CACHE_FALLBACK_SECONDS, 15), MAX_CACHE_SECONDS);
 
-    const payload: PlayerShowcase = {
+    const basePayload: PlayerShowcase = {
       uid,
       nickname: raw.playerInfo.nickname,
       adventureRank: readNumber(raw.playerInfo.level),
@@ -599,6 +605,16 @@ async function fetchAndNormalizeShowcase(uid: string): Promise<{ payload: Player
       metadataComplete,
       liveCharacterIds: characters.map((character) => character.id),
     };
+
+    // Merge into Neon Postgres (Drizzle ORM) when DATABASE_URL is configured
+    let payload = basePayload;
+    if (isNeonConfigured()) {
+      try {
+        payload = await mergeShowcaseIntoNeon(basePayload);
+      } catch (dbErr) {
+        console.error("Neon DB merge error (serving live Enka response):", dbErr);
+      }
+    }
 
     const effectiveCacheSeconds = metadataComplete ? ttl : Math.min(ttl, 10);
     cache.set(uid, { data: payload, expiresAt: Date.now() + effectiveCacheSeconds * 1000, ttl });
@@ -627,6 +643,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ uid
         "Cache-Control": "public, s-maxage=30, max-age=30, stale-while-revalidate=120",
         "X-Showcase-Cache": "HIT",
         "X-Upstream-TTL": String(cached.ttl),
+        "X-Database-Storage": isNeonConfigured() ? "neon" : "memory",
       },
     });
   }
@@ -648,9 +665,31 @@ export async function GET(_request: Request, { params }: { params: Promise<{ uid
         "Cache-Control": "public, s-maxage=30, max-age=30, stale-while-revalidate=120",
         "X-Showcase-Cache": "MISS",
         "X-Upstream-TTL": String(ttl),
+        "X-Database-Storage": isNeonConfigured() ? "neon" : "memory",
       },
     });
   } catch (error) {
+    // Graceful fallback to Neon Postgres archive if Enka fails, rate-limits, or is empty
+    if (isNeonConfigured()) {
+      try {
+        const isEmptyShowcase = error instanceof ShowcaseHttpError && error.code === "EMPTY_SHOWCASE";
+        const stored = isEmptyShowcase
+          ? await markNeonShowcaseEmpty(uid)
+          : await readShowcaseFromNeon(uid);
+        if (stored && stored.characters.length > 0) {
+          return NextResponse.json(stored, {
+            headers: {
+              "Cache-Control": "public, s-maxage=15, max-age=15, stale-while-revalidate=60",
+              "X-Showcase-Cache": "FALLBACK",
+              "X-Database-Storage": "neon-fallback",
+            },
+          });
+        }
+      } catch (dbFallbackErr) {
+        console.error("Neon fallback read failed:", dbFallbackErr);
+      }
+    }
+
     if (error instanceof ShowcaseHttpError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
