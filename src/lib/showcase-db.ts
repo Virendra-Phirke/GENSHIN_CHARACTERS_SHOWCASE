@@ -1,9 +1,20 @@
 import type { PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
 
 const DB_NAME = "astra_showcase_db";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const PROFILES_STORE = "profiles";
 const CHARACTERS_STORE = "characters";
+const SNAPSHOTS_STORE = "snapshots";
+const MAX_SNAPSHOTS_PER_CHAR = 5;
+
+export type BuildSnapshotRecord = {
+  snapshotKey: string;
+  uid: string;
+  characterId: number;
+  capturedAt: string;
+  buildHash: string;
+  character: ShowcaseCharacter;
+};
 
 export type StoredProfileRecord = {
   uid: string;
@@ -35,10 +46,11 @@ export type ArchiveMergeResult = {
 };
 
 export type ExportedArchiveBundle = {
-  version: 1;
+  version: 1 | 2;
   exportedAt: string;
   profile: StoredProfileRecord;
   characters: StoredShowcaseCharacter[];
+  snapshots?: BuildSnapshotRecord[];
 };
 
 function isIndexedDbSupported(): boolean {
@@ -177,6 +189,11 @@ function openShowcaseDb(): Promise<IDBDatabase> {
         store.createIndex("by_uid", "uid", { unique: false });
         store.createIndex("by_uid_updatedAt", ["uid", "updatedAt"], { unique: false });
       }
+      if (!db.objectStoreNames.contains(SNAPSHOTS_STORE)) {
+        const snapStore = db.createObjectStore(SNAPSHOTS_STORE, { keyPath: "snapshotKey" });
+        snapStore.createIndex("by_uid", "uid", { unique: false });
+        snapStore.createIndex("by_uid_character", ["uid", "characterId"], { unique: false });
+      }
     };
 
     request.onsuccess = () => {
@@ -296,16 +313,27 @@ export async function mergeLiveShowcase(liveShowcase: PlayerShowcase): Promise<A
   }
 
   const db = await openShowcaseDb();
-  const tx = db.transaction([PROFILES_STORE, CHARACTERS_STORE], "readwrite");
+  const tx = db.transaction([PROFILES_STORE, CHARACTERS_STORE, SNAPSHOTS_STORE], "readwrite");
   const profileStore = tx.objectStore(PROFILES_STORE);
   const charStore = tx.objectStore(CHARACTERS_STORE);
+  const snapStore = tx.objectStore(SNAPSHOTS_STORE);
 
-  const [existingProfile, existingChars] = await Promise.all([
+  const [existingProfile, existingChars, existingSnaps] = await Promise.all([
     requestToPromise(profileStore.get(liveShowcase.uid) as IDBRequest<StoredProfileRecord | undefined>),
     requestToPromise(
       charStore.index("by_uid").getAll(liveShowcase.uid) as IDBRequest<StoredShowcaseCharacter[]>,
     ),
+    requestToPromise(
+      snapStore.index("by_uid").getAll(liveShowcase.uid) as IDBRequest<BuildSnapshotRecord[]>,
+    ),
   ]);
+
+  const snapsByChar = new Map<number, BuildSnapshotRecord[]>();
+  for (const snap of existingSnaps) {
+    const list = snapsByChar.get(snap.characterId) ?? [];
+    list.push(snap);
+    snapsByChar.set(snap.characterId, list);
+  }
 
   const now = liveShowcase.fetchedAt || new Date().toISOString();
   const metadataComplete = liveShowcase.metadataComplete !== false;
@@ -340,7 +368,32 @@ export async function mergeLiveShowcase(liveShowcase: PlayerShowcase): Promise<A
       };
     } else {
       const changed = existing.buildHash !== incomingHash;
-      if (changed) updated += 1;
+      if (changed) {
+        updated += 1;
+        const charSnaps = (snapsByChar.get(existing.id) ?? []).sort((a, b) =>
+          b.capturedAt.localeCompare(a.capturedAt),
+        );
+        const alreadySaved = charSnaps.some((s) => s.buildHash === existing.buildHash);
+        if (!alreadySaved) {
+          const capturedAt = existing.updatedAt || existing.lastSeenInEnkaAt || now;
+          const cleanCopy: ShowcaseCharacter = { ...existing };
+          const snapRecord: BuildSnapshotRecord = {
+            snapshotKey: `${liveShowcase.uid}:${existing.id}:${capturedAt}:${existing.buildHash}`,
+            uid: liveShowcase.uid,
+            characterId: existing.id,
+            capturedAt,
+            buildHash: existing.buildHash,
+            character: cleanCopy,
+          };
+          snapStore.put(snapRecord);
+          charSnaps.unshift(snapRecord);
+          while (charSnaps.length > MAX_SNAPSHOTS_PER_CHAR) {
+            const oldest = charSnaps.pop();
+            if (oldest) snapStore.delete(oldest.snapshotKey);
+          }
+          snapsByChar.set(existing.id, charSnaps);
+        }
+      }
       nextRecord = {
         ...sanitized,
         uid: liveShowcase.uid,
@@ -441,16 +494,41 @@ export async function markLiveShowcaseEmpty(uid: string): Promise<PlayerShowcase
   }
 }
 
+/** Reads stored historical build snapshots for a single character (newest first). */
+export async function readCharacterSnapshots(
+  uid: string,
+  characterId: number,
+): Promise<BuildSnapshotRecord[]> {
+  if (!isIndexedDbSupported()) return [];
+
+  try {
+    const db = await openShowcaseDb();
+    const tx = db.transaction([SNAPSHOTS_STORE], "readonly");
+    const req = tx
+      .objectStore(SNAPSHOTS_STORE)
+      .index("by_uid_character")
+      .getAll(IDBKeyRange.only([uid, characterId])) as IDBRequest<BuildSnapshotRecord[]>;
+    const snaps = await requestToPromise(req);
+    await transactionDone(tx);
+    return [...snaps].sort((a, b) => b.capturedAt.localeCompare(a.capturedAt));
+  } catch {
+    return [];
+  }
+}
+
 /** Exports the entire stored archive for a UID as formatted JSON for portable backups. */
 export async function exportArchiveJson(uid: string): Promise<string | null> {
   if (!isIndexedDbSupported()) return null;
 
   const db = await openShowcaseDb();
-  const tx = db.transaction([PROFILES_STORE, CHARACTERS_STORE], "readonly");
-  const [profile, chars] = await Promise.all([
+  const tx = db.transaction([PROFILES_STORE, CHARACTERS_STORE, SNAPSHOTS_STORE], "readonly");
+  const [profile, chars, snaps] = await Promise.all([
     requestToPromise(tx.objectStore(PROFILES_STORE).get(uid) as IDBRequest<StoredProfileRecord | undefined>),
     requestToPromise(
       tx.objectStore(CHARACTERS_STORE).index("by_uid").getAll(uid) as IDBRequest<StoredShowcaseCharacter[]>,
+    ),
+    requestToPromise(
+      tx.objectStore(SNAPSHOTS_STORE).index("by_uid").getAll(uid) as IDBRequest<BuildSnapshotRecord[]>,
     ),
   ]);
   await transactionDone(tx);
@@ -458,7 +536,7 @@ export async function exportArchiveJson(uid: string): Promise<string | null> {
   if (!chars.length) return null;
 
   const bundle: ExportedArchiveBundle = {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     profile: profile ?? {
       uid,
@@ -466,6 +544,7 @@ export async function exportArchiveJson(uid: string): Promise<string | null> {
       lastFetchedAt: new Date().toISOString(),
     },
     characters: sortStoredCharacters(chars),
+    snapshots: snaps,
   };
 
   return JSON.stringify(bundle, null, 2);
@@ -498,9 +577,10 @@ export async function importArchiveJson(
   }
 
   const db = await openShowcaseDb();
-  const tx = db.transaction([PROFILES_STORE, CHARACTERS_STORE], "readwrite");
+  const tx = db.transaction([PROFILES_STORE, CHARACTERS_STORE, SNAPSHOTS_STORE], "readwrite");
   const profileStore = tx.objectStore(PROFILES_STORE);
   const charStore = tx.objectStore(CHARACTERS_STORE);
+  const snapStore = tx.objectStore(SNAPSHOTS_STORE);
 
   const [existingProfile, existingChars] = await Promise.all([
     requestToPromise(profileStore.get(targetUid) as IDBRequest<StoredProfileRecord | undefined>),
@@ -508,6 +588,13 @@ export async function importArchiveJson(
       charStore.index("by_uid").getAll(targetUid) as IDBRequest<StoredShowcaseCharacter[]>,
     ),
   ]);
+
+  if (Array.isArray(bundle.snapshots)) {
+    for (const snap of bundle.snapshots) {
+      if (!snap || !snap.snapshotKey || !snap.character) continue;
+      snapStore.put({ ...snap, uid: targetUid });
+    }
+  }
 
   const byId = new Map<number, StoredShowcaseCharacter>(existingChars.map((c) => [c.id, c]));
   let imported = 0;
