@@ -31,6 +31,7 @@ export type ConstellationInfo = {
   index: number;
   unlocked: boolean;
   name?: string;
+  description?: string;
   icon?: string;
   iconFallback?: string;
 };
@@ -49,6 +50,7 @@ export type ShowcaseCharacter = {
   iconUrl?: string;
   iconFallback?: string;
   weapon?: {
+    id?: number;
     name?: string;
     level?: number;
     refinement?: number;
@@ -57,6 +59,8 @@ export type ShowcaseCharacter = {
     substat?: BuildStat;
     icon?: string;
     iconFallback?: string;
+    passiveName?: string;
+    passiveDescriptions?: string[];
   };
   artifacts: ShowcaseArtifact[];
   stats: BuildStat[];

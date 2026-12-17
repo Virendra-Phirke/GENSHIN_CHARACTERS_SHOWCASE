@@ -491,6 +491,7 @@ async function normalizeCharacter(character: EnkaCharacter, textMap: TextMap, re
     critValue,
     weapon: weaponEntry
       ? {
+          id: readNumber(weaponEntry.itemId),
           name: localizedName(weaponFlat?.nameTextHashMap ?? weaponFlat?.nameTextMapHash, textMap),
           level: readNumber(weaponEntry.weapon?.level),
           refinement: refinementValues.length ? Math.max(...refinementValues) + 1 : undefined,
