@@ -13,7 +13,12 @@ export async function GET(
   const { uid, characterId } = await params;
   const parsedId = Number(characterId);
 
-  if (uid !== SHOWCASE_UID || !Number.isSafeInteger(parsedId) || parsedId <= 0) {
+  if (
+    uid !== SHOWCASE_UID ||
+    !/^\d{1,10}$/.test(characterId) ||
+    !Number.isSafeInteger(parsedId) ||
+    parsedId <= 0
+  ) {
     return NextResponse.json({ snapshots: [] }, { status: 400 });
   }
 

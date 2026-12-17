@@ -459,6 +459,72 @@ export async function exportArchiveJson(uid: string): Promise<string | null> {
   return JSON.stringify(bundle, null, 2);
 }
 
+const MAX_IMPORT_JSON_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_CHARACTERS = 200;
+const TRUSTED_ASSET_HOSTS = ["static.nanoka.cc", "enka.network", "genshin.jmp.blue"];
+
+function sanitizeAssetUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048) return undefined;
+  if (trimmed.startsWith("/api/proxy-image?")) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") return undefined;
+    const host = parsed.hostname.toLowerCase();
+    return TRUSTED_ASSET_HOSTS.some((h) => host === h || host.endsWith(`.${h}`)) ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizeImportedCharacter(rawChar: ShowcaseCharacter): ShowcaseCharacter | null {
+  if (!rawChar || typeof rawChar !== "object") return null;
+  if (!Number.isSafeInteger(rawChar.id) || rawChar.id <= 0 || typeof rawChar.name !== "string") {
+    return null;
+  }
+
+  return {
+    ...rawChar,
+    name: rawChar.name.slice(0, 80),
+    element: typeof rawChar.element === "string" ? rawChar.element.slice(0, 24) : undefined,
+    image: sanitizeAssetUrl(rawChar.image),
+    imageFallback: sanitizeAssetUrl(rawChar.imageFallback),
+    iconUrl: sanitizeAssetUrl(rawChar.iconUrl),
+    iconFallback: sanitizeAssetUrl(rawChar.iconFallback),
+    weapon: rawChar.weapon
+      ? {
+          ...rawChar.weapon,
+          icon: sanitizeAssetUrl(rawChar.weapon.icon),
+          iconFallback: sanitizeAssetUrl(rawChar.weapon.iconFallback),
+        }
+      : undefined,
+    artifacts: Array.isArray(rawChar.artifacts)
+      ? rawChar.artifacts.slice(0, 5).map((art) => ({
+          ...art,
+          icon: sanitizeAssetUrl(art.icon),
+          iconFallback: sanitizeAssetUrl(art.iconFallback),
+          substats: Array.isArray(art.substats) ? art.substats.slice(0, 4) : [],
+        }))
+      : [],
+    stats: Array.isArray(rawChar.stats) ? rawChar.stats.slice(0, 24) : [],
+    talents: Array.isArray(rawChar.talents)
+      ? rawChar.talents.slice(0, 6).map((t) => ({
+          ...t,
+          icon: sanitizeAssetUrl(t.icon),
+          iconFallback: sanitizeAssetUrl(t.iconFallback),
+        }))
+      : [],
+    constellations: Array.isArray(rawChar.constellations)
+      ? rawChar.constellations.slice(0, 6).map((c) => ({
+          ...c,
+          icon: sanitizeAssetUrl(c.icon),
+          iconFallback: sanitizeAssetUrl(c.iconFallback),
+        }))
+      : [],
+  };
+}
+
 /** Imports an exported JSON archive into IndexedDB, merging without losing newer local builds. */
 export async function importArchiveJson(
   rawJson: string,
@@ -466,6 +532,10 @@ export async function importArchiveJson(
 ): Promise<{ showcase: PlayerShowcase; imported: number }> {
   if (!isIndexedDbSupported()) {
     throw new Error("IndexedDB is unavailable in this browser.");
+  }
+
+  if (rawJson.length > MAX_IMPORT_JSON_BYTES) {
+    throw new Error("Backup file exceeds the 5 MB safety limit.");
   }
 
   let parsed: unknown;
@@ -479,10 +549,12 @@ export async function importArchiveJson(
   if (
     !bundle ||
     typeof bundle !== "object" ||
+    Array.isArray(bundle) ||
     !Array.isArray(bundle.characters) ||
+    bundle.characters.length > MAX_IMPORT_CHARACTERS ||
     (bundle.profile?.uid && bundle.profile.uid !== targetUid)
   ) {
-    throw new Error("This backup file does not match the current showcase UID.");
+    throw new Error("This backup file is invalid or does not match the current showcase UID.");
   }
 
   const db = await openShowcaseDb();
@@ -499,17 +571,20 @@ export async function importArchiveJson(
   ]);
 
   if (Array.isArray(bundle.snapshots)) {
-    for (const snap of bundle.snapshots) {
-      if (!snap || !snap.snapshotKey || !snap.character) continue;
-      snapStore.put({ ...snap, uid: targetUid });
+    for (const snap of bundle.snapshots.slice(0, MAX_IMPORT_CHARACTERS * MAX_SNAPSHOTS_PER_CHAR)) {
+      if (!snap || typeof snap !== "object" || typeof snap.snapshotKey !== "string" || !snap.character) continue;
+      const safeChar = sanitizeImportedCharacter(snap.character);
+      if (!safeChar) continue;
+      snapStore.put({ ...snap, uid: targetUid, character: safeChar });
     }
   }
 
   const byId = new Map<number, StoredShowcaseCharacter>(existingChars.map((c) => [c.id, c]));
   let imported = 0;
 
-  for (const rawChar of bundle.characters) {
-    if (!rawChar || typeof rawChar.id !== "number" || !rawChar.name) continue;
+  for (const rawEntry of bundle.characters) {
+    const rawChar = sanitizeImportedCharacter(rawEntry);
+    if (!rawChar) continue;
     const existing = byId.get(rawChar.id);
     const incomingUpdatedAt = rawChar.updatedAt || bundle.exportedAt || new Date().toISOString();
 

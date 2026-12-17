@@ -25,25 +25,74 @@ function emptyWebpResponse() {
   return new NextResponse(TRANSPARENT_WEBP, {
     headers: {
       "Content-Type": "image/webp",
-      "Access-Control-Allow-Origin": "*",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'",
     },
   });
 }
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+const MAX_REDIRECT_HOPS = 2;
+const SAFE_IMAGE_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 function isAllowedImageUrl(parsed: URL): boolean {
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     return false;
   }
+  if (parsed.username || parsed.password) {
+    return false;
+  }
   const host = parsed.hostname.toLowerCase();
+  if (
+    host === "localhost" ||
+    host.startsWith("[") ||
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
+  ) {
+    return false;
+  }
   return ALLOWED_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
+}
+
+function buildImageHeaders(contentType: string): Record<string, string> {
+  return {
+    "Content-Type": contentType,
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'",
+    "Cache-Control": "public, max-age=604800, immutable",
+  };
+}
+
+async function fetchValidatedImage(initialUrl: URL, signal: AbortSignal): Promise<Response | null> {
+  let current = initialUrl;
+
+  for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
+    const response = await fetch(current.toString(), {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      },
+      redirect: "manual",
+      signal,
+    });
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location || hop === MAX_REDIRECT_HOPS) return null;
+      const nextUrl = new URL(location, current);
+      if (!isAllowedImageUrl(nextUrl)) return null;
+      current = nextUrl;
+      continue;
+    }
+
+    return response;
+  }
+
+  return null;
 }
 
 export async function GET(req: NextRequest) {
   const url = req.nextUrl.searchParams.get("url");
-  if (!url) {
-    return new NextResponse("Missing url parameter", { status: 400 });
+  if (!url || url.length > 2048) {
+    return new NextResponse("Missing or invalid url parameter", { status: 400 });
   }
   const widthParam = Number(req.nextUrl.searchParams.get("w"));
   const targetWidth =
@@ -64,14 +113,8 @@ export async function GET(req: NextRequest) {
       return emptyWebpResponse();
     }
 
-    const response = await fetch(parsed.toString(), {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      },
-      signal: AbortSignal.timeout(8000),
-    });
-
-    if (!response.ok) {
+    const response = await fetchValidatedImage(parsed, AbortSignal.timeout(8000));
+    if (!response || !response.ok) {
       return emptyWebpResponse();
     }
 
@@ -80,7 +123,7 @@ export async function GET(req: NextRequest) {
       return emptyWebpResponse();
     }
 
-    const contentType = response.headers.get("content-type") || "";
+    const rawContentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
     const arrayBuffer = await response.arrayBuffer();
     if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
       return emptyWebpResponse();
@@ -88,17 +131,11 @@ export async function GET(req: NextRequest) {
     const inputBuffer = Buffer.from(arrayBuffer);
 
     const isAlreadyWebp =
-      contentType.toLowerCase().includes("image/webp") ||
-      parsed.pathname.toLowerCase().endsWith(".webp");
+      rawContentType === "image/webp" || parsed.pathname.toLowerCase().endsWith(".webp");
 
-    if (isAlreadyWebp && !targetWidth) {
+    if (isAlreadyWebp && !targetWidth && (!rawContentType || SAFE_IMAGE_MIME_TYPES.has(rawContentType))) {
       return new NextResponse(inputBuffer, {
-        headers: {
-          "Content-Type": "image/webp",
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "GET, OPTIONS",
-          "Cache-Control": "public, max-age=604800, immutable",
-        },
+        headers: buildImageHeaders("image/webp"),
       });
     }
 
@@ -111,21 +148,15 @@ export async function GET(req: NextRequest) {
         .toBuffer();
 
       return new NextResponse(new Uint8Array(webpBuffer), {
-        headers: {
-          "Content-Type": "image/webp",
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "GET, OPTIONS",
-          "Cache-Control": "public, max-age=604800, immutable",
-        },
+        headers: buildImageHeaders("image/webp"),
       });
     } catch {
+      // Never reflect raw HTML/SVG payloads back on our origin if sharp rejects input
+      if (!SAFE_IMAGE_MIME_TYPES.has(rawContentType)) {
+        return emptyWebpResponse();
+      }
       return new NextResponse(inputBuffer, {
-        headers: {
-          "Content-Type": contentType || "image/png",
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "GET, OPTIONS",
-          "Cache-Control": "public, max-age=604800, immutable",
-        },
+        headers: buildImageHeaders(rawContentType),
       });
     }
   } catch {

@@ -42,6 +42,15 @@ type YattaWeaponDetailResponse = {
 };
 
 const LORE_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_LORE_CACHE_ENTRIES = 300;
+
+function setBoundedCache<K, V>(map: Map<K, V>, key: K, value: V) {
+  if (map.size >= MAX_LORE_CACHE_ENTRIES && !map.has(key)) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, value);
+}
 
 const avatarConstellationCache = new Map<
   number,
@@ -112,7 +121,7 @@ async function fetchAvatarConstellations(avatarId: number): Promise<Constellatio
       description: item.description || "",
     }));
 
-  avatarConstellationCache.set(avatarId, {
+  setBoundedCache(avatarConstellationCache, avatarId, {
     expiresAt: Date.now() + LORE_TTL_MS,
     data: entries,
   });
@@ -150,7 +159,7 @@ async function fetchWeaponPassive(
   const json = (await res.json()) as YattaWeaponDetailResponse;
   const firstAffix = Object.values(json.data?.affix ?? {})[0];
   if (!firstAffix?.name || !firstAffix.upgrade) {
-    weaponLoreCache.set(resolvedId, { expiresAt: Date.now() + LORE_TTL_MS, data: null });
+    setBoundedCache(weaponLoreCache, resolvedId, { expiresAt: Date.now() + LORE_TTL_MS, data: null });
     return null;
   }
 
@@ -164,7 +173,7 @@ async function fetchWeaponPassive(
     descriptions,
   };
 
-  weaponLoreCache.set(resolvedId, {
+  setBoundedCache(weaponLoreCache, resolvedId, {
     expiresAt: Date.now() + LORE_TTL_MS,
     data: note,
   });
@@ -175,16 +184,32 @@ async function fetchWeaponPassive(
 export async function GET(req: NextRequest) {
   const avatarIdRaw = req.nextUrl.searchParams.get("avatarId");
   const avatarId = Number(avatarIdRaw);
-  if (!avatarIdRaw || !/^\d+$/.test(avatarIdRaw) || !Number.isSafeInteger(avatarId) || avatarId <= 0) {
+  if (
+    !avatarIdRaw ||
+    !/^\d{8}$/.test(avatarIdRaw) ||
+    !Number.isSafeInteger(avatarId) ||
+    avatarId < 10000000 ||
+    avatarId > 19999999
+  ) {
     return NextResponse.json({ error: "Invalid avatarId" }, { status: 400 });
   }
 
   const weaponIdRaw = req.nextUrl.searchParams.get("weaponId");
+  const parsedWeaponId = weaponIdRaw ? Number(weaponIdRaw) : NaN;
   const weaponId =
-    weaponIdRaw && /^\d+$/.test(weaponIdRaw) && Number.isSafeInteger(Number(weaponIdRaw))
-      ? Number(weaponIdRaw)
+    weaponIdRaw &&
+    /^\d{4,7}$/.test(weaponIdRaw) &&
+    Number.isSafeInteger(parsedWeaponId) &&
+    parsedWeaponId >= 10000 &&
+    parsedWeaponId <= 999999
+      ? parsedWeaponId
       : undefined;
-  const weaponNameRaw = req.nextUrl.searchParams.get("weaponName")?.slice(0, 120) || undefined;
+  const weaponNameRaw =
+    req.nextUrl.searchParams
+      .get("weaponName")
+      ?.replace(/[\u0000-\u001F\u007F]/g, "")
+      .trim()
+      .slice(0, 120) || undefined;
 
   const [constellations, weapon] = await Promise.all([
     fetchAvatarConstellations(avatarId).catch(() => [] as ConstellationLoreNote[]),

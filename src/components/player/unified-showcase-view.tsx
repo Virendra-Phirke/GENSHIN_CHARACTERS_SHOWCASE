@@ -23,6 +23,7 @@ import { loadShowcaseWithArchive } from "@/lib/showcase-sync";
 import { useFxMode } from "@/lib/fx-mode";
 import { analyzeArtifactSets, getArtifactKey } from "@/lib/artifact-sets";
 import { computeArchiveOverview, getCharacterTotalRV, scoreSubstatRoll } from "@/lib/artifact-scoring";
+import { type CharacterLoreNotes, fetchCharacterLoreNotes } from "@/lib/genshin-notes";
 import CelestialBackground from "@/components/ui/celestial-background";
 import GenshinLoader from "@/components/ui/genshin-loader";
 import RotatingCharacterCarousel from "@/components/ui/rotating-character-carousel";
@@ -32,6 +33,7 @@ import StatRadarChart from "@/components/ui/stat-radar-chart";
 import ConstellationStarMap from "@/components/ui/constellation-star-map";
 import ArtifactRollInspector from "@/components/ui/artifact-roll-inspector";
 import ParallaxHeroArt from "@/components/ui/parallax-hero-art";
+import WeaponPassiveNotes from "@/components/ui/weapon-passive-notes";
 import dynamic from "next/dynamic";
 import Dock from "@/components/Dock";
 import TechText from "@/components/TechText";
@@ -300,10 +302,47 @@ export default function UnifiedShowcaseView({
   const [hoveredSetBonus, setHoveredSetBonus] = useState<string | null>(null); // Feature 10
   const { fxMode, cycleFxMode } = useFxMode();
   const preloadedSplashesRef = useRef<Set<string>>(new Set());
-
   // Instant, non-blocking character switch via React.startTransition
   const charactersList = profile?.characters;
   const activeCharacterId = activeCharacter?.id;
+
+  const [loreState, setLoreState] = useState<{ key: string; data: CharacterLoreNotes | null }>({
+    key: "",
+    data: null,
+  });
+
+  const activeLoreKey = activeCharacter
+    ? `${activeCharacter.id}:${activeCharacter.weapon?.id ?? ""}:${activeCharacter.weapon?.name ?? ""}`
+    : "";
+  const activeWeaponId = activeCharacter?.weapon?.id;
+  const activeWeaponName = activeCharacter?.weapon?.name;
+
+  useEffect(() => {
+    if (!activeCharacterId) return;
+    const controller = new AbortController();
+
+    fetchCharacterLoreNotes(
+      {
+        avatarId: activeCharacterId,
+        weaponId: activeWeaponId,
+        weaponName: activeWeaponName,
+      },
+      controller.signal,
+    )
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setLoreState({ key: activeLoreKey, data });
+        }
+      })
+      .catch(() => {
+        // Ignore aborted or failed optional lore requests
+      });
+
+    return () => controller.abort();
+  }, [activeCharacterId, activeWeaponId, activeWeaponName, activeLoreKey]);
+
+  const activeLoreNotes = loreState.key === activeLoreKey ? loreState.data : null;
+  const isLoreLoading = Boolean(activeCharacterId) && loreState.key !== activeLoreKey;
 
   const switchCharacter = useCallback(
     (target: ShowcaseCharacter) => {
@@ -1220,6 +1259,16 @@ export default function UnifiedShowcaseView({
                 ) : (
                   <p className="build-empty">No weapon equipped.</p>
                 )}
+
+                {activeCharacter.weapon && (
+                  <WeaponPassiveNotes
+                    key={`${activeCharacter.id}-${activeCharacter.weapon.name || "weapon"}`}
+                    equippedRefinement={activeCharacter.weapon.refinement ?? 1}
+                    weaponNote={activeLoreNotes?.weapon ?? null}
+                    loading={isLoreLoading}
+                    accentColor={elementTheme.accent}
+                  />
+                )}
               </section>
 
               {/* 3. Artifacts Panel (Feature 9: Holographic Foil, Feature 10: Set Resonance Glow, Feature 11: Roll Pips) */}
@@ -1502,7 +1551,10 @@ export default function UnifiedShowcaseView({
 
                   {/* Celestial Star Map Sky Atlas */}
                   <ConstellationStarMap
+                    key={`constellations-${activeCharacter.id}`}
                     constellations={activeCharacter.constellations}
+                    constellationNotes={activeLoreNotes?.constellations ?? []}
+                    notesLoading={isLoreLoading}
                     elementColor={elementTheme.accent}
                     elementGlow={elementTheme.glow}
                   />

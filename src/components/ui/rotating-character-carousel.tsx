@@ -51,12 +51,22 @@ export default function RotatingCharacterCarousel({
       localStorage.removeItem("genshin_carousel_custom_config_v6");
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.autoplay === "none") parsed.autoplay = "drift";
-        if (!parsed.speed || parsed.speed < 2) parsed.speed = 7;
-        rafId = requestAnimationFrame(() => {
-          setConfig((prev) => ({ ...prev, ...parsed }));
-        });
+        const parsed: unknown = JSON.parse(saved);
+        if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+          const record = parsed as Record<string, unknown>;
+          const safePatch: Partial<CarouselCustomConfig> = {};
+          for (const key of Object.keys(DEFAULT_CAROUSEL_CONFIG) as Array<keyof CarouselCustomConfig>) {
+            const val = record[key];
+            if (typeof val === typeof DEFAULT_CAROUSEL_CONFIG[key]) {
+              (safePatch as Record<string, unknown>)[key] = val;
+            }
+          }
+          if (safePatch.autoplay === "none") safePatch.autoplay = "drift";
+          if (typeof safePatch.speed !== "number" || safePatch.speed < 2) safePatch.speed = 7;
+          rafId = requestAnimationFrame(() => {
+            setConfig((prev) => ({ ...prev, ...safePatch }));
+          });
+        }
       }
     } catch {
       // Ignore parse errors
