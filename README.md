@@ -1,64 +1,130 @@
-# Astra — Genshin Character Showcase
+# ASTRA — Genshin Impact Character Showcase
 
-A responsive, cinematic character showcase built with Next.js, TypeScript and a restrained dark-fantasy design system.
+A high-performance Genshin Impact character showcase and cumulative build archive built with **Next.js 16**, **React 19**, **TypeScript**, **Drizzle ORM**, **Neon Serverless PostgreSQL**, and **IndexedDB**.
 
-## Local development
+> **Live Showcase Sync + Permanent Archive:** Genshin Impact's in-game profile showcase only exposes up to **12** characters at a time via Enka.Network. Astra automatically archives every character ever placed in your showcase (Neon Postgres on the server + IndexedDB in the browser), tracks build updates with historical snapshots, and keeps swapped-out characters accessible across sessions and devices.
 
-Requirements:
-- Node.js 20.9 or newer
-- npm
+---
 
-Install dependencies:
+## Key Features
+
+- **Cumulative Showcase Archive (Neon DB + IndexedDB)**
+  - Upserts live Enka characters (`12` active slots) into **Neon PostgreSQL** via **Drizzle ORM** (`showcase_profiles`, `showcase_characters`, `showcase_snapshots`) and mirrors them to **IndexedDB** (`astra_showcase_db`) for instant cache-first hydration.
+  - Preserves characters after they are swapped out in-game (`Live` vs `Archived` roster filters), plus JSON **Export / Import** backup controls.
+- **Build History Snapshots & Stat Diff**
+  - Detects equipment, stat, talent, and constellation changes using deterministic `buildHash` fingerprinting and retains up to 5 previous build snapshots per character for side-by-side comparison.
+- **Detailed Combat & Artifact Breakdown**
+  - Interactive **Combat Attributes Hexagon Radar**, **CRIT Ratio Efficiency Gauge**, **Elemental Resonance** simulation toggle, and **2pc / 4pc Artifact Set** bonus descriptions with **FLEX** off-piece highlighting.
+  - Full 5★/4★ substat **Roll Value (RV%)** and **CRIT Value (CV)** analysis with expandable upgrade roll breakdowns and an **Archive Overview** summary bar.
+- **4K Showcase Card Studio**
+  - Customizable landscape (`16:9`) and story (`9:16`) build posters with 4 themes (*Archon*, *Abyss*, *Explorer*, *Akasha*), **Copy Image** (PNG clipboard), **Copy Summary**, and **2K / 4K WebP** downloads.
+- **GPU-Tuned Presentation & FX Modes**
+  - Interactive 3D Character Carousel, lightweight `40×40` avatar switcher rail (`UI_AvatarIcon_*` WebPs), lazy-loaded WebGL `GlowCursor`, elemental `CelestialBackground`, and a header **FX: Full / Lite / Off** toggle.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Framework | Next.js `16.4.6` (App Router, Webpack) + React `19.2` |
+| Language | TypeScript `5.9` |
+| Styling | Tailwind CSS `4` + modular showcase stylesheets |
+| Server Database | Neon Serverless PostgreSQL + Drizzle ORM (`drizzle-orm/neon-http`) |
+| Client Cache | Native browser IndexedDB (`astra_showcase_db` v2) |
+| Media & Export | `sharp` WebP image transcoding/resizing proxy + `html2canvas` |
+| Upstream Data | Enka.Network Showcase API + Enka UI/Localization stores |
+
+---
+
+## Getting Started
+
+### Prerequisites
+- **Node.js** `20.9+`
+- **npm**
+- *(Optional for multi-device global persistence)* A **Neon PostgreSQL** database connection string
+
+### 1. Install Dependencies
 
 ```bash
 npm install
 ```
 
-Start the development server:
+### 2. Configure Environment Variables
+
+Copy `.env.example` to `.env.local` (and `.env.production` for production builds):
+
+```env
+DATABASE_URL="postgresql://username:password@ep-example-pooler.region.aws.neon.tech/neondb?sslmode=require"
+```
+
+Set your configured public UID in [`src/lib/constants.ts`](src/lib/constants.ts) (`SHOWCASE_UID`).
+
+> Without `DATABASE_URL`, the app still runs cleanly using live Enka fetches + local browser IndexedDB persistence.
+
+### 3. Push Database Schema (Neon Postgres)
+
+```bash
+npm run db:push
+```
+
+### 4. Run Locally
 
 ```bash
 npm run dev
 ```
 
-Production build:
+Open `http://localhost:3000`.
 
-```bash
-npm run build
-npm start
+---
+
+## Available Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start Next.js development server (`next dev --webpack`) |
+| `npm run build` | Build production bundle (`next build --webpack`) |
+| `npm start` | Start production server |
+| `npm run typecheck` | Run TypeScript type checker (`tsc --noEmit`) |
+| `npm run lint` | Run ESLint across the repository |
+| `npm run db:push` | Push Drizzle schema to Neon PostgreSQL |
+| `npm run db:studio` | Open Drizzle Studio database browser |
+
+---
+
+## Project Structure
+
+```text
+├── drizzle.config.ts                     # Drizzle Kit configuration (.env.local / .env.production aware)
+├── public/images/elements/               # WebP element icons
+└── src/
+    ├── app/
+    │   ├── page.tsx                      # Root showcase entry page
+    │   ├── player/[uid]/                 # Player roster & character detail routes
+    │   └── api/
+    │       ├── player/[uid]/             # Enka fetch + Neon cumulative merge + snapshots API
+    │       └── proxy-image/              # sharp WebP transcode & resize proxy
+    ├── db/
+    │   ├── index.ts                      # Neon HTTP connection + schema init
+    │   └── schema.ts                     # Drizzle tables (profiles, characters, snapshots)
+    ├── lib/
+    │   ├── artifact-scoring.ts           # Substat RV%, roll pips & archive overview aggregation
+    │   ├── artifact-sets.ts              # 2pc/4pc set bonus metadata & flex piece detection
+    │   ├── build-hash.ts                 # Deterministic build fingerprinting & merge guard
+    │   ├── character-assets.ts           # Enka avatar, splash, icon, talent & constellation resolver
+    │   ├── fx-mode.ts                    # Persistent Full / Lite / Off FX preference store
+    │   ├── neon-archive.ts               # Drizzle ORM cumulative merge & snapshot queries
+    │   ├── showcase-db.ts                # Browser IndexedDB v2 store, backup export/import
+    │   └── showcase-sync.ts              # Cache-first client hydration + Enka/Neon background sync
+    └── components/
+        ├── Dock.jsx                      # Lightweight static left character rail
+        ├── GlowCursor.jsx                # Lazy-loaded WebGL2 fluid cursor (Full FX mode)
+        ├── player/                       # UnifiedShowcaseView, PlayerShowcase, CharacterBuildPage
+        └── ui/                           # 3D Carousel, Radar Chart, Star Map, History Diff, 4K Studio
 ```
 
-The scripts currently use Next.js Webpack mode because the connected Windows build environment cannot load its native Turbopack SWC binary.
+---
 
-## Current implementation
+## Disclaimer
 
-- Responsive Astra landing page and UID search form.
-- UID validation for 8–10 digit public UIDs.
-- Server-side Enka.Network API route.
-- Basic player profile and showcase normalization.
-- TTL-aware in-process cache for Enka responses.
-- Dark-fantasy design tokens and reduced-motion CSS support.
-- Next.js remote image configuration with WebP output enabled.
-- Initial player archive route and character cards.
-
-## Important current limitations
-
-1. Enka data parsing is intentionally conservative. Character names, elements, full stat labels, weapon names, artifact names and main/substat labels are not guessed.
-2. `src/data/character-assets.json` is an empty verified-mapping manifest. Populate it only after confirming each Enka avatar ID against a trusted character dataset and validating the corresponding Genshin.dev slug.
-3. Genshin.dev returned HTTP 521 during initial integration checks on 23 November 2026. The landing page has a fallback image sequence and a neutral fallback presentation; live artwork must be re-tested when the upstream service is available.
-4. The current Enka cache is process-local. For multi-instance production deployments, use a shared cache or a platform cache with TTL semantics.
-5. The character build detail page, verified asset mapper, artifact stat translations, talents/constellations detail and full character switching experience are still pending.
-
-## Architecture
-
-- `src/app`: App Router pages and API routes.
-- `src/components`: reusable interface components.
-- `src/lib`: types and data/API utilities.
-- `src/data/character-assets.json`: verified Enka ID to Genshin.dev asset manifest.
-- `genshin-showcase-implementation-plan.md`: complete product specification and phased delivery plan.
-
-## Data sources
-
-- Enka.Network: public showcase data — https://enka.network/
-- Genshin.dev: community-maintained character metadata and artwork — https://genshin.jmp.blue/
-
-This is an unofficial fan-made project and is not affiliated with or endorsed by HoYoverse. Review current API terms, asset provenance and fan-content policies before public deployment.
+Unofficial fan-made Genshin Impact showcase viewer; not affiliated with or endorsed by HoYoverse. Character data and equipment icons are sourced from public showcase endpoints ([Enka.Network](https://enka.network/)).
