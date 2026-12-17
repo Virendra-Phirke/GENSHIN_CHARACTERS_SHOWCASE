@@ -99,18 +99,6 @@ function ConstellationStarMap({
             onMouseEnter={() => setHoveredIndex(idx)}
             onMouseLeave={() => setHoveredIndex(null)}
           >
-            {/* Outer Pulsing Glow */}
-            {c.unlocked && (
-              <span
-                className="absolute inset-0 rounded-full animate-ping opacity-35 pointer-events-none"
-                style={{
-                  backgroundColor: elementColor,
-                  animationDuration: "2.5s",
-                  animationDelay: `${idx * 0.3}s`,
-                }}
-              />
-            )}
-
             {/* Circular Glass Star Frame (opaque dark backing, zero nested backdrop-blur) */}
             <div
               className={`relative w-9 h-9 sm:w-11 sm:h-11 rounded-full border grid place-items-center transition-[transform,border-color,box-shadow,opacity] duration-200 ${
@@ -175,7 +163,7 @@ function ConstellationStarMap({
                     borderColor: c.unlocked ? elementColor : "rgba(255,255,255,0.15)",
                   }}
                 >
-                  {c.unlocked ? "ACTIVE IN SHOWCASE" : "REQUIRES STELLA FORTUNA"}
+                  {c.unlocked ? `ACTIVATED (C${c.index})` : "LOCKED"}
                 </span>
               </div>
             )}
