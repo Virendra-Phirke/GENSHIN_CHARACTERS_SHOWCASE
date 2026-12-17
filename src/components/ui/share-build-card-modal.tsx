@@ -203,7 +203,6 @@ function CardArtifactItem({
 export default function ShareBuildCardModal({
   character,
   profile,
-  elementAccent,
   isOpen,
   onClose,
 }: ShareBuildCardModalProps) {
