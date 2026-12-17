@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -16,9 +17,11 @@ import {
 } from "lucide-react";
 import type { PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
 import { loadShowcaseWithArchive } from "@/lib/showcase-sync";
+import { useFxMode } from "@/lib/fx-mode";
 import CelestialBackground from "@/components/ui/celestial-background";
-import GlowCursor from "@/components/GlowCursor";
 import { NumberTicker, SmartNumberTicker } from "@/components/ui/number-ticker";
+
+const GlowCursor = dynamic(() => import("@/components/GlowCursor"), { ssr: false });
 
 type Props = { uid: string; characterId: number };
 
@@ -113,6 +116,7 @@ export default function CharacterBuildPage({ uid, characterId }: Props) {
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [failedArtworkSrc, setFailedArtworkSrc] = useState<string | null>(null);
+  const { fxMode, cycleFxMode } = useFxMode();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -199,29 +203,46 @@ export default function CharacterBuildPage({ uid, characterId }: Props) {
       }}
     >
       {/* Dynamic Elemental Ambient Particle Canvas */}
-      <CelestialBackground elementAccent={elementTheme.accent} element={character?.element} />
-      <GlowCursor
-        color={elementTheme.accent}
-        secondaryColor={elementTheme.glow}
-        trailWidth={4}
-        intensity={1.3}
-        linger={1.4}
-        glow={1.1}
-        hotspot={0.8}
-        clickBurst={true}
-        quality="low"
-        maxDevicePixelRatio={1}
-        className="pointer-events-none fixed inset-0 z-[9999] w-screen h-screen overflow-hidden"
+      <CelestialBackground
+        elementAccent={elementTheme.accent}
+        element={character?.element}
+        enabled={fxMode !== "off"}
+        densityScale={fxMode === "lite" ? 0.55 : 1}
       />
+      {fxMode === "full" && (
+        <GlowCursor
+          color={elementTheme.accent}
+          secondaryColor={elementTheme.glow}
+          trailWidth={4}
+          intensity={1.3}
+          linger={1.4}
+          glow={1.1}
+          hotspot={0.8}
+          clickBurst={true}
+          quality="low"
+          maxDevicePixelRatio={1}
+          className="pointer-events-none fixed inset-0 z-[9999] w-screen h-screen overflow-hidden"
+        />
+      )}
 
       <header className="profile-topbar">
         <Link href="/" className="brand" aria-label="Astra home">
           <span className="brand-mark"><span /></span>
           <span className="brand-name">ASTRA<span className="brand-period">.</span></span>
         </Link>
-        <Link href={`/player/${uid}`} className="back-link">
-          <ArrowLeft size={14} /> Back to roster
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={cycleFxMode}
+            className="px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[10px] font-mono uppercase tracking-wider text-[#c8d0de] cursor-pointer"
+            title="Cycle visual effects mode (Full / Lite / Off)"
+          >
+            FX: {fxMode.toUpperCase()}
+          </button>
+          <Link href={`/player/${uid}`} className="back-link">
+            <ArrowLeft size={14} /> Back to roster
+          </Link>
+        </div>
       </header>
 
       {loading ? (

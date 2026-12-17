@@ -11,8 +11,11 @@ import {
   Camera,
   Smartphone,
   Monitor,
+  Image as ImageIcon,
 } from "lucide-react";
 import type { ShowcaseCharacter, PlayerShowcase, ShowcaseArtifact } from "@/lib/types";
+import { analyzeArtifactSets } from "@/lib/artifact-sets";
+import { getCharacterTotalRV, scoreArtifact } from "@/lib/artifact-scoring";
 
 interface ShareBuildCardModalProps {
   character: ShowcaseCharacter;
@@ -113,6 +116,7 @@ function CardArtifactItem({
 }) {
   const mainVal = artifact.mainStat?.value ?? "—";
   const cv = artifact.critValue ?? 0;
+  const rvPercent = scoreArtifact(artifact).rvPercent;
   const iconSrc = toProxyUrl(artifact.icon || artifact.iconFallback || "");
 
   return (
@@ -154,7 +158,7 @@ function CardArtifactItem({
           <span className="text-[10px] font-extrabold uppercase tracking-wide leading-normal" style={{ color: theme.accentColor }}>
             {artifact.slot}
           </span>
-          {cv > 0 && showPips && (
+          {showPips && (cv > 0 || rvPercent > 0) && (
             <span
               className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded leading-normal"
               style={{
@@ -163,7 +167,9 @@ function CardArtifactItem({
                 border: `1px solid ${theme.borderColor}`,
               }}
             >
-              {cv} CV
+              {cv > 0 ? `${cv} CV` : ""}
+              {cv > 0 && rvPercent > 0 ? " · " : ""}
+              {rvPercent > 0 ? `${rvPercent}% RV` : ""}
             </span>
           )}
         </div>
@@ -207,7 +213,9 @@ export default function ShareBuildCardModal({
   const [quality, setQuality] = useState<QualityType>(3);
   const [showWatermark, setShowWatermark] = useState(true);
   const [showPips, setShowPips] = useState(true);
+  const [showBuildStamp, setShowBuildStamp] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [copiedImage, setCopiedImage] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   // Lock body scroll
@@ -237,6 +245,12 @@ export default function ShareBuildCardModal({
   const currentTheme = THEMES[themeKey];
   const splashSrc = toProxyUrl(character.image || character.imageFallback || "");
   const weaponIcon = toProxyUrl(character.weapon?.icon || character.weapon?.iconFallback);
+  const setSummary = analyzeArtifactSets(character.artifacts);
+  const totalRV = getCharacterTotalRV(character);
+  const buildStampText =
+    character.inCurrentShowcase === false
+      ? `ARCHIVED ${character.updatedAt ? character.updatedAt.slice(0, 10) : ""}`.trim()
+      : "LIVE ENKA BUILD";
 
   const getStat = (label: string) => character.stats.find((s) => s.label === label)?.value ?? "—";
 
@@ -267,11 +281,8 @@ export default function ShareBuildCardModal({
     }
   };
 
-  const handleDownload = async () => {
-    if (!cardRef.current) return;
-    setDownloading(true);
-
-    // Suppress unsupported oklch console errors/warnings emitted by html2canvas
+  const renderPosterCanvas = async (scaleOverride?: number): Promise<HTMLCanvasElement> => {
+    if (!cardRef.current) throw new Error("Card preview unavailable");
     const origError = console.error;
     const origWarn = console.warn;
     const isOklch = (args: unknown[]) =>
@@ -291,8 +302,8 @@ export default function ShareBuildCardModal({
 
     try {
       const html2canvas = (await import("html2canvas")).default;
-      const canvas = await html2canvas(cardRef.current, {
-        scale: quality,
+      return await html2canvas(cardRef.current, {
+        scale: scaleOverride ?? quality,
         useCORS: true,
         allowTaint: false,
         backgroundColor: null,
@@ -303,7 +314,6 @@ export default function ShareBuildCardModal({
         windowWidth: cardRef.current.offsetWidth,
         windowHeight: cardRef.current.offsetHeight,
         onclone: (clonedDoc: Document) => {
-          // Sanitize any remaining oklch references in cloned stylesheets
           try {
             const styleEls = clonedDoc.querySelectorAll("style");
             styleEls.forEach((s) => {
@@ -323,7 +333,40 @@ export default function ShareBuildCardModal({
           }
         },
       } as Parameters<typeof html2canvas>[1]);
+    } finally {
+      console.error = origError;
+      console.warn = origWarn;
+    }
+  };
 
+  const handleCopyImage = async () => {
+    if (!cardRef.current || downloading) return;
+    setDownloading(true);
+    try {
+      const canvas = await renderPosterCanvas(2);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/png"),
+      );
+      if (blob && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        setCopiedImage(true);
+        setTimeout(() => setCopiedImage(false), 2200);
+      } else {
+        await handleCopySummary();
+      }
+    } catch {
+      await handleCopySummary();
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!cardRef.current) return;
+    setDownloading(true);
+
+    try {
+      const canvas = await renderPosterCanvas();
       const filename = `${character.name.toLowerCase().replace(/\s+/g, "_")}_${themeKey}_${layout}_UID${profile.uid}.webp`;
 
       const triggerDownload = (dataUrl: string) => {
@@ -373,9 +416,6 @@ export default function ShareBuildCardModal({
         console.error("Fallback download error:", fallbackErr);
       }
       setDownloading(false);
-    } finally {
-      console.error = origError;
-      console.warn = origWarn;
     }
   };
 
@@ -383,7 +423,7 @@ export default function ShareBuildCardModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[999999] flex flex-col items-center justify-center bg-black/85 backdrop-blur-2xl p-4 sm:p-6 select-none animate-in fade-in duration-300 overflow-y-auto"
+      className="fixed inset-0 z-[999999] flex flex-col items-center justify-center bg-black/90 p-4 sm:p-6 select-none animate-in fade-in duration-300 overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -530,11 +570,11 @@ export default function ShareBuildCardModal({
               boxShadow: `0 24px 60px rgba(0,0,0,0.85), 0 0 30px ${currentTheme.glowColor}`,
             }}
           >
-            {/* Ambient Radial Starlight Glow */}
+            {/* Ambient Radial Starlight Glow (pure gradient, no 100px blur filter) */}
             <div
-              className="pointer-events-none absolute inset-0 opacity-40 blur-[100px]"
+              className="pointer-events-none absolute inset-0 opacity-60"
               style={{
-                background: `radial-gradient(circle at 25% 40%, ${currentTheme.accentColor}, transparent 65%)`,
+                background: `radial-gradient(circle at 25% 40%, ${currentTheme.accentColor}40, transparent 62%)`,
               }}
             />
 
@@ -730,7 +770,7 @@ export default function ShareBuildCardModal({
                     ))}
                   </div>
 
-                  {/* Total CV & Set Bonus Pill */}
+                  {/* Total CV & RV% Pill */}
                   <div
                     className="flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-mono leading-normal"
                     style={{
@@ -739,8 +779,11 @@ export default function ShareBuildCardModal({
                       color: currentTheme.accentColor,
                     }}
                   >
-                    <span className="font-bold">★ BUILD CRIT VALUE:</span>
-                    <strong className="text-white text-base font-extrabold">{character.critValue ?? "0.0"} CV</strong>
+                    <span className="font-bold">★ BUILD SCORE:</span>
+                    <strong className="text-white text-sm font-extrabold">
+                      {character.critValue ?? "0.0"} CV
+                      {showPips && totalRV > 0 ? ` · ${totalRV}% RV` : ""}
+                    </strong>
                   </div>
                 </div>
 
@@ -763,16 +806,16 @@ export default function ShareBuildCardModal({
                   </div>
 
                   {/* Set bonus tag at bottom */}
-                  {character.artifacts[0]?.setName && (
+                  {setSummary.sets.length > 0 && (
                     <div
-                      className="text-center text-xs font-mono font-bold py-1.5 px-3 rounded-xl mt-1.5 leading-normal"
+                      className="text-center text-xs font-mono font-bold py-1.5 px-3 rounded-xl mt-1.5 leading-normal truncate"
                       style={{
                         background: "rgba(0,0,0,0.5)",
                         color: currentTheme.accentColor,
                         border: `1px solid ${currentTheme.borderColor}`,
                       }}
                     >
-                      ✦ 4-Piece {character.artifacts[0].setName}
+                      ✦ {setSummary.headline}
                     </div>
                   )}
                 </div>
@@ -881,8 +924,8 @@ export default function ShareBuildCardModal({
                     style={{ background: currentTheme.cardBg, border: `1px solid ${currentTheme.borderColor}` }}
                   >
                     <span className="text-[9px] font-mono leading-normal" style={{ color: currentTheme.subtextColor }}>ACTIVE SET</span>
-                    <strong className="text-[11px] font-bold text-white leading-normal" style={{ color: currentTheme.accentColor }}>
-                      {character.artifacts[0]?.setName ?? "4-Piece Set"}
+                    <strong className="text-[11px] font-bold text-white leading-normal truncate" style={{ color: currentTheme.accentColor }}>
+                      {setSummary.headline}
                     </strong>
                   </div>
                 </div>
@@ -931,6 +974,7 @@ export default function ShareBuildCardModal({
                 <span>GENSHIN IMPACT CHARACTER SHOWCASE</span>
               </div>
               <div className="flex items-center gap-3">
+                {showBuildStamp && <span>{buildStampText}</span>}
                 {showWatermark && <span>TRAVELER: {profile.nickname ?? "Traveler"}</span>}
                 <span className="font-bold text-white">{themeKey.toUpperCase()} EDITION</span>
               </div>
@@ -961,19 +1005,40 @@ export default function ShareBuildCardModal({
                 onChange={(e) => setShowPips(e.target.checked)}
                 className="w-3.5 h-3.5 rounded accent-[#c8a96e] cursor-pointer"
               />
-              <span>Akasha CV & Roll Pips</span>
+              <span>CV & Roll Value (RV%)</span>
+            </label>
+
+            <label className="flex items-center gap-2 cursor-pointer text-[#8a96a7] hover:text-white transition-colors">
+              <input
+                type="checkbox"
+                checked={showBuildStamp}
+                onChange={(e) => setShowBuildStamp(e.target.checked)}
+                className="w-3.5 h-3.5 rounded accent-[#c8a96e] cursor-pointer"
+              />
+              <span>Live / Archive Stamp</span>
             </label>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
               onClick={handleCopySummary}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-[#edf0f7] transition-all bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 cursor-pointer shadow-sm"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#edf0f7] transition-all bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 cursor-pointer shadow-sm"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? "Copied Build!" : "Copy Summary"}</span>
+              <span>{copied ? "Copied Text!" : "Copy Summary"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyImage}
+              disabled={downloading}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#edf0f7] transition-all bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 disabled:opacity-50 cursor-pointer shadow-sm"
+              title="Copy rendered poster image to clipboard (PNG)"
+            >
+              {copiedImage ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <ImageIcon className="w-3.5 h-3.5 text-[#c8a96e]" />}
+              <span>{copiedImage ? "Copied Poster!" : "Copy Image"}</span>
             </button>
 
             <button
