@@ -1256,9 +1256,9 @@ export default function UnifiedShowcaseView({
                       {/* Feature 12: 3D Weapon Perspective Levitation with Weapon Glow */}
                       <div className="relative group">
                         <div
-                          className="pointer-events-none absolute -inset-2 rounded-2xl opacity-40 blur-lg transition-opacity duration-500 group-hover:opacity-80"
+                          className="pointer-events-none absolute -inset-3 rounded-2xl opacity-55 transition-opacity duration-500 group-hover:opacity-90"
                           style={{
-                            background: `radial-gradient(circle, #e5bc75 10%, ${elementTheme.glow} 60%, transparent 80%)`,
+                            background: `radial-gradient(circle, rgba(229,188,117,0.35) 0%, ${elementTheme.glow} 42%, transparent 74%)`,
                           }}
                         />
                         <div className="relative z-10 transition-transform duration-500 hover:scale-105 animate-[bounce_5s_ease-in-out_infinite]">
