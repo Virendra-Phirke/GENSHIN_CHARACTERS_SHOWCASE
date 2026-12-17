@@ -5,6 +5,8 @@ import { useEffect, useRef } from "react";
 interface CelestialBackgroundProps {
   elementAccent?: string;
   element?: string;
+  densityScale?: number;
+  enabled?: boolean;
 }
 
 interface Particle {
@@ -33,10 +35,13 @@ interface Particle {
 export default function CelestialBackground({
   elementAccent = "#ef866d",
   element = "Pyro",
+  densityScale = 1,
+  enabled = true,
 }: CelestialBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -197,8 +202,9 @@ export default function CelestialBackground({
       };
     };
 
-    // Scaled particle density based on viewport size
-    const particleCount = Math.min(Math.floor((window.innerWidth * dpr) / 42), 48);
+    // Scaled particle density based on viewport size and FX mode
+    const baseCount = Math.min(Math.floor((window.innerWidth * dpr) / 42), 48);
+    const particleCount = Math.max(8, Math.round(baseCount * Math.min(Math.max(densityScale, 0.25), 1)));
     const particles: Particle[] = Array.from({ length: particleCount }, () => spawnParticle());
 
     let tick = 0;
@@ -590,7 +596,9 @@ export default function CelestialBackground({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       cancelAnimationFrame(animId);
     };
-  }, [elementAccent, element]);
+  }, [elementAccent, element, densityScale, enabled]);
+
+  if (!enabled) return null;
 
   return (
     <canvas

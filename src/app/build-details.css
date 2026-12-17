@@ -1509,23 +1509,6 @@
   50% { transform: scale(1.35); opacity: 1; }
 }
 
-/*
- * From Uiverse.io by musashi-13 - https://uiverse.io/musashi-13/strange-eel-100
- * MIT License, Copyright (c) musashi-13 (Karan Hathwar)
- */
-
-@keyframes animateBrightness {
-  10% {
-    filter: brightness(1);
-  }
-  50% {
-    filter: brightness(0.25);
-  }
-  90% {
-    filter: brightness(1);
-  }
-}
-
 .carousel-3d-stage {
   perspective: 1100px;
   perspective-origin: 50% 50%;

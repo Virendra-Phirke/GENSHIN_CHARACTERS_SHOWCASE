@@ -19,8 +19,10 @@ function StatRadarChart({
   const center = size / 2;
   const radius = size * 0.38;
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const [mouseOffset, setMouseOffset] = useState<{ x: number; y: number } | null>(null);
   const mouseRafRef = useRef<number>(0);
+  const svgRectRef = useRef<{ left: number; top: number } | null>(null);
+  const polygonRef = useRef<SVGPolygonElement | null>(null);
+  const polygonGlowRef = useRef<SVGPolygonElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -48,7 +50,24 @@ function StatRadarChart({
     ];
   }, [hpRaw, atkRaw, defRaw, crRaw, cdRaw, erRaw]);
 
-  // Handle mouse move inside SVG for dynamic repulsion effect (RAF throttled)
+  // Generate base hexagon points (static unless stats change)
+  const { dataPoints, dataCoordinates } = useMemo(() => {
+    const coords = metrics.map((m, i) => {
+      const angle = (Math.PI / 3) * i - Math.PI / 2;
+      const x = center + radius * m.ratio * Math.cos(angle);
+      const y = center + radius * m.ratio * Math.sin(angle);
+      return { x, y, label: m.label, value: m.value, benchmark: m.benchmark, ratio: m.ratio };
+    });
+    const pointsStr = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+    return { dataPoints: pointsStr, dataCoordinates: coords };
+  }, [metrics, center, radius]);
+
+  // Ref-driven mouse repulsion over SVG (zero React re-renders per pointer tick)
+  const handleSvgMouseEnter = (e: React.MouseEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    svgRectRef.current = { left: rect.left, top: rect.top };
+  };
+
   const handleSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (mouseRafRef.current) return;
     const svgEl = e.currentTarget;
@@ -56,10 +75,29 @@ function StatRadarChart({
     const clientY = e.clientY;
     mouseRafRef.current = requestAnimationFrame(() => {
       mouseRafRef.current = 0;
-      const rect = svgEl.getBoundingClientRect();
-      const x = clientX - rect.left - center;
-      const y = clientY - rect.top - center;
-      setMouseOffset({ x, y });
+      const rect = svgRectRef.current ?? svgEl.getBoundingClientRect();
+      const ox = clientX - rect.left - center;
+      const oy = clientY - rect.top - center;
+
+      const displaced = dataCoordinates
+        .map((c) => {
+          let x = c.x;
+          let y = c.y;
+          const dx = x - center - ox;
+          const dy = y - center - oy;
+          const distSq = dx * dx + dy * dy;
+          if (distSq < 55 * 55 && distSq > 0) {
+            const dist = Math.sqrt(distSq);
+            const force = (55 - dist) * 0.12;
+            x += (dx / dist) * force;
+            y += (dy / dist) * force;
+          }
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(" ");
+
+      if (polygonRef.current) polygonRef.current.setAttribute("points", displaced);
+      if (polygonGlowRef.current) polygonGlowRef.current.setAttribute("points", displaced);
     });
   };
 
@@ -68,7 +106,9 @@ function StatRadarChart({
       cancelAnimationFrame(mouseRafRef.current);
       mouseRafRef.current = 0;
     }
-    setMouseOffset(null);
+    svgRectRef.current = null;
+    if (polygonRef.current) polygonRef.current.setAttribute("points", dataPoints);
+    if (polygonGlowRef.current) polygonGlowRef.current.setAttribute("points", dataPoints);
     setHoveredIdx(null);
   };
 
@@ -83,31 +123,6 @@ function StatRadarChart({
       }).join(" ");
     });
   }, [center, radius]);
-
-  // Generate data polygon points with dynamic mouse repulsion
-  const { dataPoints, dataCoordinates } = useMemo(() => {
-    const coords = metrics.map((m, i) => {
-      const angle = (Math.PI / 3) * i - Math.PI / 2;
-      let x = center + radius * m.ratio * Math.cos(angle);
-      let y = center + radius * m.ratio * Math.sin(angle);
-
-      // Feature 13: Dynamic Interactive Hexagon Stat Radar with Mouse Repulsion
-      if (mouseOffset) {
-        const dx = (x - center) - mouseOffset.x;
-        const dy = (y - center) - mouseOffset.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 55 && dist > 0) {
-          const force = (55 - dist) * 0.12;
-          x += (dx / dist) * force;
-          y += (dy / dist) * force;
-        }
-      }
-
-      return { x, y, label: m.label, value: m.value, benchmark: m.benchmark, ratio: m.ratio };
-    });
-    const pointsStr = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
-    return { dataPoints: pointsStr, dataCoordinates: coords };
-  }, [metrics, center, radius, mouseOffset]);
 
   // Axis labels coordinates
   const labelCoordinates = useMemo(() => {
@@ -126,6 +141,7 @@ function StatRadarChart({
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         className="overflow-visible cursor-crosshair"
+        onMouseEnter={handleSvgMouseEnter}
         onMouseMove={handleSvgMouseMove}
         onMouseLeave={handleSvgMouseLeave}
         aria-label="Combat Attributes Interactive Radar"
@@ -135,10 +151,6 @@ function StatRadarChart({
             <stop offset="0%" stopColor={elementColor} stopOpacity={hoveredIdx !== null ? "0.55" : "0.38"} />
             <stop offset="100%" stopColor={elementColor} stopOpacity="0.08" />
           </radialGradient>
-          <filter id="radarGlow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="3" result="blur" />
-            <feComposite in="SourceGraphic" in2="blur" operator="over" />
-          </filter>
         </defs>
 
         {/* Concentric Hexagons */}
@@ -174,14 +186,23 @@ function StatRadarChart({
           );
         })}
 
-        {/* Animated Data Polygon */}
+        {/* Subtle soft outer glow ring + Crisp Data Polygon (zero SVG feGaussianBlur) */}
         <polygon
+          ref={polygonGlowRef}
+          points={dataPoints}
+          fill="none"
+          stroke={elementColor}
+          strokeOpacity="0.28"
+          strokeWidth="6"
+          strokeLinejoin="round"
+        />
+        <polygon
+          ref={polygonRef}
           points={dataPoints}
           fill="url(#radarFillGrad)"
           stroke={elementColor}
           strokeWidth="2.5"
-          filter="url(#radarGlow)"
-          className="transition-all duration-300 ease-out"
+          strokeLinejoin="round"
         />
 
         {/* Data Vertices */}
@@ -244,7 +265,7 @@ function StatRadarChart({
       {/* Feature 13: Floating Tooltip Card on Hovered Vertex */}
       {hoveredIdx !== null && dataCoordinates[hoveredIdx] && (
         <div
-          className="absolute z-30 bottom-14 px-3 py-2 rounded-xl bg-[#0e131d]/95 border border-[#c8a96e]/40 shadow-[0_8px_25px_rgba(0,0,0,0.8)] backdrop-blur-md text-center pointer-events-none animate-in fade-in zoom-in-95 duration-150"
+          className="absolute z-30 bottom-14 px-3 py-2 rounded-xl bg-[#0e131d] border border-[#c8a96e]/40 shadow-[0_8px_25px_rgba(0,0,0,0.8)] text-center pointer-events-none animate-in fade-in zoom-in-95 duration-150"
         >
           <span className="block text-[8px] font-mono tracking-widest text-[#c8a96e] uppercase">
             {dataCoordinates[hoveredIdx].label} ANALYSIS

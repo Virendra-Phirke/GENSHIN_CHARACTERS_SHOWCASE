@@ -39,13 +39,6 @@ function ConstellationStarMap({
       />
 
       <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
-        <defs>
-          <filter id="starGlow" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="1.5" result="blur" />
-            <feComposite in="SourceGraphic" in2="blur" operator="over" />
-          </filter>
-        </defs>
-
         {/* Constellation Connection Lines */}
         {STAR_COORDS.map((coord, idx) => {
           if (idx === 0) return null;
@@ -54,6 +47,17 @@ function ConstellationStarMap({
 
           return (
             <g key={idx}>
+              {isLineActive && (
+                <line
+                  x1={prevCoord.x}
+                  y1={prevCoord.y}
+                  x2={coord.x}
+                  y2={coord.y}
+                  stroke={elementColor}
+                  strokeOpacity="0.28"
+                  strokeWidth="2.2"
+                />
+              )}
               <line
                 x1={prevCoord.x}
                 y1={prevCoord.y}
@@ -62,7 +66,6 @@ function ConstellationStarMap({
                 stroke={isLineActive ? elementColor : "rgba(255, 255, 255, 0.15)"}
                 strokeWidth={isLineActive ? "0.8" : "0.5"}
                 strokeDasharray={isLineActive ? undefined : "2 2"}
-                filter={isLineActive ? "url(#starGlow)" : undefined}
                 className="transition-colors duration-500"
               />
               {/* Animated starlight pulse traveling along unlocked lines */}
