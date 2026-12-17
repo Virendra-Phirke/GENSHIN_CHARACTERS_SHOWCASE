@@ -310,17 +310,17 @@
   width: 100% !important;
   height: 100% !important;
   padding: 0 !important;
-  animation: splash-appear 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: splash-appear 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes splash-appear {
   from {
     opacity: 0;
-    transform: translateY(20px) scale(0.97);
+    transform: translate3d(0, 12px, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -1587,17 +1587,17 @@
 }
 
 .dossier-animate-entry {
-  animation: dossier-appear 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: dossier-appear 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes dossier-appear {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 

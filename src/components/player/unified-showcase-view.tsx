@@ -301,16 +301,22 @@ export default function UnifiedShowcaseView({
   const { fxMode, cycleFxMode } = useFxMode();
   const preloadedSplashesRef = useRef<Set<string>>(new Set());
 
-  // #1: Wish Summon Starburst Dissolve — character switch transition
-  const [isTransitioning, setIsTransitioning] = useState(false);
-  const [prevElement, setPrevElement] = useState<string>("");
-  const transitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  // Instant, non-blocking character switch via React.startTransition
   const charactersList = profile?.characters;
   const activeCharacterId = activeCharacter?.id;
-  const activeCharacterElement = activeCharacter?.element;
 
-  // Character Dock items for React Bits Dock (macOS-style magnification dock on left)
+  const switchCharacter = useCallback(
+    (target: ShowcaseCharacter) => {
+      if (target.id === activeCharacterId) return;
+      React.startTransition(() => {
+        setActiveCharacter(target);
+        setFailedSplash(null);
+      });
+    },
+    [activeCharacterId],
+  );
+
+  // Character Dock items
   const dockItems = useMemo(() => {
     if (!charactersList) return [];
     return charactersList.map((char) => {
@@ -320,21 +326,11 @@ export default function UnifiedShowcaseView({
       return {
         label: `${char.name} · Lv. ${char.level || 90}${char.inCurrentShowcase === false ? " · Archived" : ""}`,
         active: isActive,
-        onClick: () => {
-          if (char.id === activeCharacterId) return;
-          setPrevElement(activeCharacterElement ?? "");
-          setIsTransitioning(true);
-          if (transitionTimer.current) clearTimeout(transitionTimer.current);
-          transitionTimer.current = setTimeout(() => {
-            setActiveCharacter(char);
-            setFailedSplash(null);
-            setIsTransitioning(false);
-          }, 350);
-        },
+        onClick: () => switchCharacter(char),
         icon: <DockAvatarIcon character={char} accent={accent} />,
       };
     });
-  }, [charactersList, activeCharacterId, activeCharacterElement]);
+  }, [charactersList, activeCharacterId, switchCharacter]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -511,17 +507,9 @@ export default function UnifiedShowcaseView({
   const selectCharacterById = useCallback(
     (charId: number) => {
       const target = charactersList?.find((c) => c.id === charId);
-      if (!target || target.id === activeCharacterId) return;
-      setPrevElement(activeCharacterElement ?? "");
-      setIsTransitioning(true);
-      if (transitionTimer.current) clearTimeout(transitionTimer.current);
-      transitionTimer.current = setTimeout(() => {
-        setActiveCharacter(target);
-        setFailedSplash(null);
-        setIsTransitioning(false);
-      }, 350);
+      if (target) switchCharacter(target);
     },
-    [charactersList, activeCharacterId, activeCharacterElement],
+    [charactersList, switchCharacter],
   );
 
   // Aggregate substat roll distribution summary (all substats + RV-accurate pips)
@@ -823,18 +811,7 @@ export default function UnifiedShowcaseView({
           <RotatingCharacterCarousel
             characters={profile.characters}
             activeCharacterId={activeCharacter.id}
-            onSelectCharacter={(char) => {
-              if (char.id === activeCharacter?.id) return;
-              // #1: Starburst dissolve transition
-              setPrevElement(activeCharacter?.element ?? "");
-              setIsTransitioning(true);
-              if (transitionTimer.current) clearTimeout(transitionTimer.current);
-              transitionTimer.current = setTimeout(() => {
-                setActiveCharacter(char);
-                setFailedSplash(null);
-                setIsTransitioning(false);
-              }, 350);
-            }}
+            onSelectCharacter={switchCharacter}
           />
         </section>
 
@@ -902,48 +879,11 @@ export default function UnifiedShowcaseView({
         )}
 
         {/* =========================================================================
-            SECTION 2: FEATURED CHARACTER DOSSIER (Pure Borderless Splash Art + Bento)
+            SECTION 2: FEATURED CHARACTER DOSSIER (In-place updates for instant switching)
            ========================================================================= */}
-        {/* #1: Starburst Dissolve Overlay */}
-        {isTransitioning && (
-          <div
-            className="pointer-events-none fixed inset-0 z-[300] flex items-center justify-center"
-            aria-hidden="true"
-          >
-            {/* Radial starburst */}
-            <div
-              className="absolute inset-0"
-              style={{
-                background: `radial-gradient(circle at 50% 50%, ${ELEMENT_DATA[prevElement]?.accent ?? "#c8a96e"
-                  }33, transparent 60%)`,
-                animation: "starburstOut 350ms ease-out forwards",
-              }}
-            />
-            {/* Comet streak */}
-            <div
-              className="absolute w-[200vw] h-[1px] origin-center"
-              style={{
-                background: `linear-gradient(90deg, transparent, ${ELEMENT_DATA[prevElement]?.accent ?? "#c8a96e"
-                  }cc, transparent)`,
-                transform: "rotate(-25deg)",
-                animation: "cometStreak 350ms ease-out forwards",
-              }}
-            />
-          </div>
-        )}
-
         <div
-          key={activeCharacter.id}
           id="section-dossier"
-          className="dossier-animate-entry mt-6"
-          style={{
-            opacity: isTransitioning ? 0 : 1,
-            transform: isTransitioning ? "scale(0.985) translateZ(0)" : "scale(1) translateZ(0)",
-            willChange: isTransitioning ? "opacity, transform" : "auto",
-            transition: isTransitioning
-              ? "none"
-              : "opacity 360ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)",
-          }}
+          className="mt-6"
         >
           {/* Hero Banner: Borderless Centered Splash Art + Metadata */}
           <section className="character-build-hero">
@@ -1263,6 +1203,7 @@ export default function UnifiedShowcaseView({
                         />
                         <div className="relative z-10 transition-transform duration-500 hover:scale-105 animate-[bounce_5s_ease-in-out_infinite]">
                           <EquipmentArtwork
+                            key={activeCharacter.weapon.icon || activeCharacter.weapon.iconFallback || activeCharacter.id}
                             src={activeCharacter.weapon.icon}
                             fallbackSrc={activeCharacter.weapon.iconFallback}
                             alt={activeCharacter.weapon.name || "Weapon"}
@@ -1424,6 +1365,7 @@ export default function UnifiedShowcaseView({
                           <div>
                             <div className="artifact-visual-row">
                               <EquipmentArtwork
+                                key={artifact.icon || artifact.iconFallback || `${activeCharacter.id}-${index}`}
                                 src={artifact.icon}
                                 fallbackSrc={artifact.iconFallback}
                                 alt={artifact.name || `${artifact.slot} artifact`}
@@ -1486,7 +1428,10 @@ export default function UnifiedShowcaseView({
                           </div>
 
                           {/* Feature 11: Substat Roll Upgrade Pips Reveal & Breakdown */}
-                          <ArtifactRollInspector artifact={artifact} />
+                          <ArtifactRollInspector
+                            key={`${activeCharacter.id}-${artifact.slot}-${index}`}
+                            artifact={artifact}
+                          />
                         </article>
                       </TiltCard>
                     );
@@ -1541,6 +1486,7 @@ export default function UnifiedShowcaseView({
                         >
                           <div className="talent-icon-box">
                             <TalentOrConstIcon
+                              key={talent.icon || talent.iconFallback || `${activeCharacter.id}-t-${idx}`}
                               src={talent.icon}
                               fallbackSrc={talent.iconFallback}
                               alt={talent.name}
