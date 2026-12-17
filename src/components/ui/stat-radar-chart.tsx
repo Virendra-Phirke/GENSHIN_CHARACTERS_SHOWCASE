@@ -224,17 +224,17 @@ function StatRadarChart({
                 strokeWidth={isCurrentHovered ? "2.5" : "2"}
                 className="transition-all duration-200 ease-out shadow-lg"
               />
-              <circle
-                cx={coord.x}
-                cy={coord.y}
-                r={isCurrentHovered ? "11" : "7"}
-                fill="none"
-                stroke={elementColor}
-                strokeWidth="1"
-                opacity={isCurrentHovered ? "0.9" : "0.5"}
-                className={isCurrentHovered ? "animate-pulse" : "animate-ping"}
-                style={{ animationDuration: isCurrentHovered ? "1.2s" : "3s", animationDelay: `${idx * 0.4}s` }}
-              />
+              {isCurrentHovered && (
+                <circle
+                  cx={coord.x}
+                  cy={coord.y}
+                  r="10"
+                  fill="none"
+                  stroke={elementColor}
+                  strokeWidth="1.2"
+                  opacity="0.7"
+                />
+              )}
             </g>
           );
         })}

@@ -145,7 +145,7 @@ function CardArtifactItem({
           <span className="text-sm opacity-50">✦</span>
         )}
         <div
-          className="absolute bottom-0 inset-x-0 text-center text-[8px] font-bold font-mono py-0.2 leading-normal"
+          className="absolute bottom-0 inset-x-0 text-center text-[8px] font-bold font-mono py-[2px] leading-normal"
           style={{ background: "rgba(0,0,0,0.85)", color: theme.accentColor }}
         >
           +{artifact.level ?? 0}
@@ -160,7 +160,7 @@ function CardArtifactItem({
           </span>
           {showPips && (cv > 0 || rvPercent > 0) && (
             <span
-              className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded leading-normal"
+              className="text-[9px] font-mono font-bold px-1.5 py-[2px] rounded leading-normal"
               style={{
                 color: theme.accentColor,
                 backgroundColor: theme.badgeBg,
@@ -445,9 +445,6 @@ export default function ShareBuildCardModal({
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] font-mono font-bold tracking-widest uppercase text-[#c8a96e]">
                   4K SHOWCASE STUDIO
-                </span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">
-                  PRO
                 </span>
               </div>
               <h2 className="text-sm font-semibold text-white tracking-tight">
@@ -850,7 +847,7 @@ export default function ShareBuildCardModal({
                       className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase tracking-wider"
                       style={{ background: currentTheme.badgeBg, color: currentTheme.accentColor, border: `1px solid ${currentTheme.borderColor}` }}
                     >
-                      {character.element} Archon Tier
+                      {character.element || "Character"} · C{character.constellation ?? 0}
                     </span>
                   </div>
 

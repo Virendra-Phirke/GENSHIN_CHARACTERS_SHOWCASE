@@ -623,7 +623,7 @@ export default function UnifiedShowcaseView({
   const currentLoreQuote =
     activeCharacter && CHARACTER_LORE_QUOTES[activeCharacter.id]
       ? CHARACTER_LORE_QUOTES[activeCharacter.id]
-      : "A journey written across the stars of Teyvat.";
+      : "";
 
   if (loading) {
     return (
@@ -897,33 +897,9 @@ export default function UnifiedShowcaseView({
               onImageError={handleHeroImageError}
             />
 
-            {/* Right: Identity, Constellations, Lore, and Quick Summary Bento */}
+            {/* Right: Identity, Constellations, and Quick Summary Bento */}
             <div className="character-build-intro">
-              {/* #4: Archon Burst Glyph Shimmer — SVG glyph expands on character entry */}
               <div className="relative">
-                <div
-                  key={`glyph-${activeCharacter.id}`}
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-visible"
-                  aria-hidden="true"
-                  style={{ zIndex: 0 }}
-                >
-                  <svg width="0" height="0" className="absolute">
-                    <defs>
-                      <radialGradient id="glyphGrad" cx="50%" cy="50%" r="50%">
-                        <stop offset="0%" stopColor={elementTheme.accent} stopOpacity="0.6" />
-                        <stop offset="100%" stopColor={elementTheme.accent} stopOpacity="0" />
-                      </radialGradient>
-                    </defs>
-                  </svg>
-                  <div
-                    className="absolute w-32 h-32 rounded-full border"
-                    style={{
-                      borderColor: elementTheme.accent + "66",
-                      background: `radial-gradient(circle, ${elementTheme.accent}22, transparent 70%)`,
-                      animation: "glyphExpand 800ms cubic-bezier(0.25,0,0,1) forwards",
-                    }}
-                  />
-                </div>
                 <div className="relative z-10">
                   <div className="eyebrow flex items-center gap-2 text-[9px] font-bold tracking-[0.22em] text-[#c8a96e]" style={{ animation: "fadeSlideUp 500ms 0ms both" }}>
                     <span className="eyebrow-line w-6 h-[1px] bg-[#c8a96e]" />
@@ -956,10 +932,12 @@ export default function UnifiedShowcaseView({
                     </div>
                   </div>
 
-                  {/* Character Lore Quote */}
-                  <p className="character-lore-quote text-xs text-[#9aa7b9] italic my-3 pl-3 border-l border-[#c8a96e]/60 font-serif leading-relaxed" style={{ animation: "fadeSlideUp 500ms 160ms both" }}>
-                    &ldquo;{currentLoreQuote}&rdquo;
-                  </p>
+                  {/* Character Tagline */}
+                  {currentLoreQuote && (
+                    <p className="character-lore-quote text-xs text-[#9aa7b9] italic my-3 pl-3 border-l border-[#c8a96e]/60 font-serif leading-relaxed">
+                      &ldquo;{currentLoreQuote}&rdquo;
+                    </p>
+                  )}
                 </div>{/* close z-10 */}
               </div>{/* close relative glyph wrapper */}
 
@@ -1201,7 +1179,7 @@ export default function UnifiedShowcaseView({
                             background: `radial-gradient(circle, rgba(229,188,117,0.35) 0%, ${elementTheme.glow} 42%, transparent 74%)`,
                           }}
                         />
-                        <div className="relative z-10 transition-transform duration-500 hover:scale-105 animate-[bounce_5s_ease-in-out_infinite]">
+                        <div className="relative z-10 transition-transform duration-300 group-hover:scale-105">
                           <EquipmentArtwork
                             key={activeCharacter.weapon.icon || activeCharacter.weapon.iconFallback || activeCharacter.id}
                             src={activeCharacter.weapon.icon}
@@ -1289,28 +1267,22 @@ export default function UnifiedShowcaseView({
                   </div>
                 </div>
 
-                {/* Feature 7: Artifact Set Resonance Flow Conduit Banner + 2pc/4pc Bonus Descriptions */}
+                {/* Active Set Bonus Summary & 2pc/4pc Descriptions */}
                 {activeSetBonuses.length > 0 && (
                   <div
                     className="mb-3 px-3 py-2 rounded-lg border space-y-1.5 text-[10px]"
                     style={{
-                      backgroundColor: `${elementTheme.accent}12`,
-                      borderColor: `${elementTheme.accent}35`,
+                      backgroundColor: `${elementTheme.accent}10`,
+                      borderColor: `${elementTheme.accent}30`,
                       color: "#f2e2be",
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="w-1.5 h-1.5 rounded-full animate-ping"
-                          style={{ backgroundColor: elementTheme.accent }}
-                        />
-                        <span className="font-mono font-bold uppercase tracking-wider">
-                          {artifactSetAnalysis.headline}
-                        </span>
-                      </div>
-                      <span className="text-[9px] font-mono font-bold shrink-0" style={{ color: elementTheme.accent }}>
-                        ⚡ CIRCUIT ACTIVE
+                      <span className="font-mono font-bold uppercase tracking-wider">
+                        {artifactSetAnalysis.headline}
+                      </span>
+                      <span className="text-[9px] font-mono font-semibold shrink-0" style={{ color: elementTheme.accent }}>
+                        ACTIVE BONUS
                       </span>
                     </div>
 
@@ -1377,7 +1349,7 @@ export default function UnifiedShowcaseView({
                                   <div className="artifact-slot-badge">{artifact.slot}</div>
                                   {isFlexPiece && (
                                     <span
-                                      className="px-1.5 py-0.2 rounded border border-amber-400/40 bg-amber-400/10 text-[8px] font-mono font-bold uppercase text-amber-300"
+                                      className="px-1.5 py-0.5 rounded border border-amber-400/40 bg-amber-400/10 text-[8px] font-mono font-bold uppercase text-amber-300"
                                       title="Off-piece (Flex slot)"
                                     >
                                       FLEX

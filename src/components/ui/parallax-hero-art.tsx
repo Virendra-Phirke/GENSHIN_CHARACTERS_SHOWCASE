@@ -271,57 +271,13 @@ function ParallaxHeroArt({
           />
         </div>
 
-        {/* Layer 3 (Foreground): Floating Elemental Particles & Living Ambiance */}
+        {/* Subtle Foreground Parallax Layer */}
         <div
           ref={particlesLayerRef}
           className="pointer-events-none absolute inset-0 overflow-hidden"
-        >
-          {/* Subtle orbiting stardust sparks */}
-          <span
-            className="absolute top-1/4 left-1/4 w-1.5 h-1.5 rounded-full animate-ping opacity-60"
-            style={{ backgroundColor: elementAccent, animationDuration: "3.5s" }}
-          />
-          <span
-            className="absolute bottom-1/3 right-1/4 w-2 h-2 rounded-full animate-ping opacity-50"
-            style={{
-              backgroundColor: elementAccent,
-              animationDuration: "4.2s",
-              animationDelay: "1s",
-            }}
-          />
-          <span
-            className="absolute top-1/3 right-1/3 w-1 h-1 rounded-full animate-pulse opacity-75"
-            style={{ backgroundColor: "#ffffff" }}
-          />
+        />
 
-          {/* Feature 4: Elemental Living Atmosphere Overlay */}
-          {character.element === "Hydro" && (
-            <>
-              <span className="absolute bottom-16 left-1/3 w-3 h-3 rounded-full border border-sky-300/40 bg-sky-400/20 animate-bounce opacity-70" style={{ animationDuration: "4s" }} />
-              <span className="absolute bottom-28 right-1/3 w-2 h-2 rounded-full border border-blue-200/50 bg-blue-300/30 animate-bounce opacity-60" style={{ animationDuration: "3.2s", animationDelay: "1.2s" }} />
-            </>
-          )}
-          {character.element === "Pyro" && (
-            <>
-              <span className="absolute bottom-10 left-1/2 w-1.5 h-3 rounded-full bg-gradient-to-t from-orange-500 to-amber-200 animate-pulse opacity-80" style={{ animationDuration: "1.8s" }} />
-              <span className="absolute bottom-20 right-2/5 w-1 h-2 rounded-full bg-amber-300 animate-pulse opacity-70" style={{ animationDuration: "2.2s", animationDelay: "0.5s" }} />
-            </>
-          )}
-          {character.element === "Cryo" && (
-            <>
-              <span className="absolute top-24 left-1/3 text-[10px] text-cyan-200/60 animate-spin" style={{ animationDuration: "9s" }}>❄</span>
-              <span className="absolute bottom-24 right-1/3 text-xs text-white/50 animate-pulse" style={{ animationDuration: "3s" }}>✦</span>
-            </>
-          )}
-          {character.element === "Electro" && (
-            <>
-              <span className="absolute top-1/3 left-1/4 w-2 h-0.5 bg-purple-300/70 rotate-45 animate-ping opacity-75" style={{ animationDuration: "2s" }} />
-              <span className="absolute bottom-1/3 right-1/3 w-1.5 h-0.5 bg-violet-400/80 -rotate-12 animate-pulse opacity-85" style={{ animationDuration: "1.5s" }} />
-            </>
-          )}
-        </div>
-
-        {/* Feature 2: Pooled GPU-Animated Burst Particles (Zero React Re-renders) */}
+        {/* Character Switch Burst Pool */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           {Array.from({ length: BURST_POOL_COUNT }, (_, idx) => (
             <span
@@ -334,7 +290,7 @@ function ParallaxHeroArt({
           ))}
         </div>
 
-        {/* Fullscreen Spotlight Expand Trigger Pill */}
+        {/* Fullscreen Spotlight Trigger */}
         <button
           type="button"
           onClick={(e) => {
@@ -342,11 +298,11 @@ function ParallaxHeroArt({
             setModalOpen(true);
           }}
           className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0b0e16]/90 hover:bg-[#141924] border border-white/10 hover:border-white/25 text-[#c8a96e] hover:text-[#f3e1bf] text-xs font-medium transition-[background-color,border-color,color,opacity] duration-200 opacity-85 group-hover:opacity-100 shadow-lg cursor-pointer"
-          title="Open Cinematic Fullscreen Spotlight"
+          title="Open Fullscreen Spotlight"
         >
           <Maximize2 className="w-3.5 h-3.5" />
           <span className="hidden sm:inline text-[11px] font-mono tracking-wider">
-            CINEMATIC VIEW
+            SPOTLIGHT
           </span>
         </button>
       </div>
@@ -377,7 +333,7 @@ function ParallaxHeroArt({
           >
             <div className="flex items-center gap-3">
               <div
-                className="w-3 h-3 rounded-full animate-ping"
+                className="w-2.5 h-2.5 rounded-full"
                 style={{ backgroundColor: elementAccent }}
               />
               <div>
@@ -387,7 +343,7 @@ function ParallaxHeroArt({
                   </span>
                   <span className="text-[10px] text-[#8692a3]">·</span>
                   <span className="text-[10px] font-mono text-[#a2aec1]">
-                    {character.element} Archon Tier
+                    {character.element || "Character"} · Lv. {character.level ?? 90}
                   </span>
                 </div>
                 <h3 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">

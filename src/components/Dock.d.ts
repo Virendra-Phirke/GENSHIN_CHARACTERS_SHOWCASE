@@ -9,7 +9,7 @@ export interface DockItem {
   className?: string;
   separator?: boolean;
   disabled?: boolean;
-  menu?: any[];
+  menu?: Record<string, unknown>[];
 }
 
 export interface DockProps {
