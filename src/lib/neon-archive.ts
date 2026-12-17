@@ -155,7 +155,8 @@ export async function mergeShowcaseIntoNeon(liveShowcase: PlayerShowcase): Promi
         });
     } else {
       const changed = existing.buildHash !== incomingHash;
-      if (changed) {
+      const canSnapshotExisting = !existing.data.name.startsWith("Character #");
+      if (changed && canSnapshotExisting) {
         const charSnaps = await db
           .select()
           .from(showcaseSnapshots)

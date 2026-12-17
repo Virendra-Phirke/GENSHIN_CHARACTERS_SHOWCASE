@@ -30,6 +30,16 @@ function emptyWebpResponse() {
   });
 }
 
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+
+function isAllowedImageUrl(parsed: URL): boolean {
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return false;
+  }
+  const host = parsed.hostname.toLowerCase();
+  return ALLOWED_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
+}
+
 export async function GET(req: NextRequest) {
   const url = req.nextUrl.searchParams.get("url");
   if (!url) {
@@ -50,11 +60,11 @@ export async function GET(req: NextRequest) {
 
   try {
     const parsed = new URL(url);
-    if (!ALLOWED_HOSTS.some((h) => parsed.hostname.endsWith(h))) {
+    if (!isAllowedImageUrl(parsed)) {
       return emptyWebpResponse();
     }
 
-    const response = await fetch(url, {
+    const response = await fetch(parsed.toString(), {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
       },
@@ -65,8 +75,16 @@ export async function GET(req: NextRequest) {
       return emptyWebpResponse();
     }
 
+    const contentLength = Number(response.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_BYTES) {
+      return emptyWebpResponse();
+    }
+
     const contentType = response.headers.get("content-type") || "";
     const arrayBuffer = await response.arrayBuffer();
+    if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
+      return emptyWebpResponse();
+    }
     const inputBuffer = Buffer.from(arrayBuffer);
 
     const isAlreadyWebp =

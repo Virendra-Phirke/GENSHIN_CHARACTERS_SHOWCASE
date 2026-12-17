@@ -250,7 +250,10 @@ export async function mergeLiveShowcase(liveShowcase: PlayerShowcase): Promise<A
     seenInResponseIds.add(rawChar.id);
     const existing = existingById.get(rawChar.id);
     const sanitized = sanitizeCharacterPreservingExisting(rawChar, existing, metadataComplete);
-    const incomingHash = rawChar.buildHash || computeCharacterBuildHash(sanitized);
+    const incomingHash =
+      sanitized === rawChar && rawChar.buildHash
+        ? rawChar.buildHash
+        : computeCharacterBuildHash(sanitized);
     const isLiveInEnka = explicitLiveIds
       ? explicitLiveIds.has(rawChar.id)
       : rawChar.inCurrentShowcase !== false;
@@ -271,7 +274,8 @@ export async function mergeLiveShowcase(liveShowcase: PlayerShowcase): Promise<A
       };
     } else {
       const changed = existing.buildHash !== incomingHash;
-      if (changed) {
+      const canSnapshotExisting = !existing.name.startsWith("Character #");
+      if (changed && canSnapshotExisting) {
         updated += 1;
         const charSnaps = (snapsByChar.get(existing.id) ?? []).sort((a, b) =>
           b.capturedAt.localeCompare(a.capturedAt),
@@ -338,7 +342,9 @@ export async function mergeLiveShowcase(liveShowcase: PlayerShowcase): Promise<A
     adventureRank: liveShowcase.adventureRank ?? existingProfile?.adventureRank,
     worldLevel: liveShowcase.worldLevel ?? existingProfile?.worldLevel,
     signature: liveShowcase.signature ?? existingProfile?.signature,
-    activeShowcaseIds: liveShowcase.characters.map((c) => c.id),
+    activeShowcaseIds:
+      liveShowcase.liveCharacterIds ??
+      liveShowcase.characters.filter((c) => c.inCurrentShowcase !== false).map((c) => c.id),
     lastFetchedAt: now,
     lastUpstreamTtl: liveShowcase.upstreamTtl ?? existingProfile?.lastUpstreamTtl,
   };

@@ -10,6 +10,93 @@ interface TiltCardProps extends React.HTMLAttributes<HTMLDivElement> {
   attractRadius?: number; // px proximity gravity distance
 }
 
+type ProximityEntry = {
+  getElement: () => HTMLDivElement | null;
+  isHovering: () => boolean;
+  isActiveTilt: () => boolean;
+  attractRadius: number;
+  maxTilt: number;
+  applyTilt: (rx: number, ry: number, px?: number, py?: number, hovered?: boolean) => void;
+};
+
+const proximityRegistry = new Set<ProximityEntry>();
+let sharedMoveFrame = 0;
+let lastMouseX = 0;
+let lastMouseY = 0;
+let listeningGlobalMouse = false;
+
+function handleSharedMouseMove(e: MouseEvent) {
+  lastMouseX = e.clientX;
+  lastMouseY = e.clientY;
+  if (sharedMoveFrame) return;
+
+  sharedMoveFrame = requestAnimationFrame(() => {
+    sharedMoveFrame = 0;
+    const x = lastMouseX;
+    const y = lastMouseY;
+
+    // Batch all DOM reads first to avoid layout thrashing across cards
+    const measurements: Array<{
+      entry: ProximityEntry;
+      rect: DOMRect | null;
+    }> = [];
+
+    for (const entry of proximityRegistry) {
+      const el = entry.getElement();
+      if (!el || entry.isHovering()) continue;
+      measurements.push({ entry, rect: el.getBoundingClientRect() });
+    }
+
+    for (const { entry, rect } of measurements) {
+      if (!rect) continue;
+      const radius = entry.attractRadius;
+      if (
+        x < rect.left - radius ||
+        x > rect.right + radius ||
+        y < rect.top - radius ||
+        y > rect.bottom + radius
+      ) {
+        if (entry.isActiveTilt()) entry.applyTilt(0, 0, undefined, undefined, false);
+        continue;
+      }
+
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = x - cx;
+      const dy = y - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist < radius && dist > 0) {
+        const strength = (1 - dist / radius) * 0.4;
+        const rotateX = (-dy / radius) * entry.maxTilt * strength;
+        const rotateY = (dx / radius) * entry.maxTilt * strength;
+        entry.applyTilt(rotateX, rotateY, undefined, undefined, false);
+      } else if (entry.isActiveTilt()) {
+        entry.applyTilt(0, 0, undefined, undefined, false);
+      }
+    }
+  });
+}
+
+function registerProximityEntry(entry: ProximityEntry): () => void {
+  proximityRegistry.add(entry);
+  if (!listeningGlobalMouse && typeof window !== "undefined") {
+    window.addEventListener("mousemove", handleSharedMouseMove, { passive: true });
+    listeningGlobalMouse = true;
+  }
+
+  return () => {
+    proximityRegistry.delete(entry);
+    if (proximityRegistry.size === 0 && listeningGlobalMouse && typeof window !== "undefined") {
+      window.removeEventListener("mousemove", handleSharedMouseMove);
+      listeningGlobalMouse = false;
+      if (sharedMoveFrame) {
+        cancelAnimationFrame(sharedMoveFrame);
+        sharedMoveFrame = 0;
+      }
+    }
+  };
+}
+
 export default function TiltCard({
   children,
   className = "",
@@ -26,7 +113,6 @@ export default function TiltCard({
   const foil3Ref = useRef<HTMLDivElement | null>(null);
   const hoveringRef = useRef(false);
   const activeTiltRef = useRef(false);
-  const attractFrameRef = useRef<number>(0);
   const hoverFrameRef = useRef<number>(0);
   const cachedRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
 
@@ -130,51 +216,19 @@ export default function TiltCard({
     applyTilt(0, 0, undefined, undefined, false);
   };
 
-  // #8: Proximity gravity tilt — zero-React-render RAF listener
+  // #8: Proximity gravity tilt — shared single-listener RAF registry
   useEffect(() => {
     if (attractRadius <= 0) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
-    const handleGlobalMove = (e: MouseEvent) => {
-      if (!cardRef.current || hoveringRef.current) return;
-      if (attractFrameRef.current) return;
-      const clientX = e.clientX;
-      const clientY = e.clientY;
-      attractFrameRef.current = requestAnimationFrame(() => {
-        attractFrameRef.current = 0;
-        const el = cardRef.current;
-        if (!el || hoveringRef.current) return;
-        const rect = el.getBoundingClientRect();
-        // Fast bounding reject before Math.hypot
-        if (
-          clientX < rect.left - attractRadius ||
-          clientX > rect.right + attractRadius ||
-          clientY < rect.top - attractRadius ||
-          clientY > rect.bottom + attractRadius
-        ) {
-          if (activeTiltRef.current) applyTilt(0, 0, undefined, undefined, false);
-          return;
-        }
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const dx = clientX - cx;
-        const dy = clientY - cy;
-        const dist = Math.hypot(dx, dy);
-        if (dist < attractRadius && dist > 0) {
-          const strength = (1 - dist / attractRadius) * 0.4;
-          const rotateX = (-dy / attractRadius) * maxTilt * strength;
-          const rotateY = (dx / attractRadius) * maxTilt * strength;
-          applyTilt(rotateX, rotateY, undefined, undefined, false);
-        } else if (activeTiltRef.current) {
-          applyTilt(0, 0, undefined, undefined, false);
-        }
-      });
-    };
-
-    window.addEventListener("mousemove", handleGlobalMove, { passive: true });
-    return () => {
-      window.removeEventListener("mousemove", handleGlobalMove);
-      if (attractFrameRef.current) cancelAnimationFrame(attractFrameRef.current);
-    };
+    return registerProximityEntry({
+      getElement: () => cardRef.current,
+      isHovering: () => hoveringRef.current,
+      isActiveTilt: () => activeTiltRef.current,
+      attractRadius,
+      maxTilt,
+      applyTilt,
+    });
   }, [attractRadius, maxTilt, applyTilt]);
 
   useEffect(() => {
