@@ -8,6 +8,7 @@ import {
   Crown,
   Download,
   Flame,
+  History,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -19,6 +20,9 @@ import type { PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
 import { SHOWCASE_UID } from "@/lib/constants";
 import { exportArchiveJson, importArchiveJson } from "@/lib/showcase-db";
 import { loadShowcaseWithArchive } from "@/lib/showcase-sync";
+import { useFxMode } from "@/lib/fx-mode";
+import { analyzeArtifactSets, getArtifactKey } from "@/lib/artifact-sets";
+import { computeArchiveOverview, getCharacterTotalRV, scoreSubstatRoll } from "@/lib/artifact-scoring";
 import CelestialBackground from "@/components/ui/celestial-background";
 import GenshinLoader from "@/components/ui/genshin-loader";
 import RotatingCharacterCarousel from "@/components/ui/rotating-character-carousel";
@@ -29,13 +33,22 @@ import ConstellationStarMap from "@/components/ui/constellation-star-map";
 import ArtifactRollInspector from "@/components/ui/artifact-roll-inspector";
 import ParallaxHeroArt from "@/components/ui/parallax-hero-art";
 import dynamic from "next/dynamic";
-import GlowCursor from "@/components/GlowCursor";
 import Dock from "@/components/Dock";
 import TechText from "@/components/TechText";
 import { NumberTicker, SmartNumberTicker } from "@/components/ui/number-ticker";
 
 const ShareBuildCardModal = dynamic(
   () => import("@/components/ui/share-build-card-modal"),
+  { ssr: false }
+);
+
+const BuildHistoryModal = dynamic(
+  () => import("@/components/ui/build-history-modal"),
+  { ssr: false }
+);
+
+const GlowCursor = dynamic(
+  () => import("@/components/GlowCursor"),
   { ssr: false }
 );
 
@@ -282,8 +295,11 @@ export default function UnifiedShowcaseView({
   const buildDetailsGridRef = useRef<HTMLDivElement | null>(null);
   useScrollVelocityTilt(buildDetailsGridRef); // Feature 5 (ref-driven, zero re-renders)
   const [shareModalOpen, setShareModalOpen] = useState(false); // Feature 20
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [isResonanceActive, setIsResonanceActive] = useState(false); // Feature 15
   const [hoveredSetBonus, setHoveredSetBonus] = useState<string | null>(null); // Feature 10
+  const { fxMode, cycleFxMode } = useFxMode();
+  const preloadedSplashesRef = useRef<Set<string>>(new Set());
 
   // #1: Wish Summon Starburst Dissolve — character switch transition
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -447,36 +463,73 @@ export default function UnifiedShowcaseView({
     );
   }, [activeCharacter?.element]);
 
-  // Artifact sets calculation
-  const setCounts = useMemo(() => {
-    return (
-      activeCharacter?.artifacts.reduce<Record<string, number>>((acc, art) => {
-        if (art.setName) acc[art.setName] = (acc[art.setName] ?? 0) + 1;
-        return acc;
-      }, {}) ?? {}
-    );
-  }, [activeCharacter?.artifacts]);
+  const activeArtifacts = activeCharacter?.artifacts;
 
-  const activeSetBonuses = useMemo(() => {
-    return Object.entries(setCounts).map(([setName, count]) => ({
-      setName,
-      count,
-    }));
-  }, [setCounts]);
+  // Artifact set bonuses, descriptions, and off-piece (flex) detection
+  const artifactSetAnalysis = useMemo(
+    () => analyzeArtifactSets(activeArtifacts ?? []),
+    [activeArtifacts],
+  );
+
+  const activeSetBonuses = artifactSetAnalysis.sets;
 
   const totalArtifactCV = useMemo(() => {
-    if (!activeCharacter) return "0.0";
-    return activeCharacter.artifacts
+    if (!activeArtifacts) return "0.0";
+    return activeArtifacts
       .reduce((sum, art) => sum + (art.critValue ?? 0), 0)
       .toFixed(1);
+  }, [activeArtifacts]);
+
+  const totalCharacterRV = useMemo(() => {
+    return activeCharacter ? getCharacterTotalRV(activeCharacter) : 0;
   }, [activeCharacter]);
 
-  // Aggregate substat roll distribution summary (matching Akasha / Enka footer in reference image)
+  const archiveOverview = useMemo(() => {
+    return computeArchiveOverview(charactersList ?? []);
+  }, [charactersList]);
+
+  // Preload adjacent character splash images smoothly after switching
+  useEffect(() => {
+    if (!charactersList || charactersList.length < 2 || activeCharacterId == null) return;
+    const idx = charactersList.findIndex((c) => c.id === activeCharacterId);
+    if (idx < 0) return;
+
+    const neighbors = [
+      charactersList[(idx + 1) % charactersList.length],
+      charactersList[(idx - 1 + charactersList.length) % charactersList.length],
+    ];
+    for (const neighbor of neighbors) {
+      const url = neighbor?.image;
+      if (!url || preloadedSplashesRef.current.has(url)) continue;
+      preloadedSplashesRef.current.add(url);
+      const img = new window.Image();
+      img.decoding = "async";
+      img.src = url;
+    }
+  }, [charactersList, activeCharacterId]);
+
+  const selectCharacterById = useCallback(
+    (charId: number) => {
+      const target = charactersList?.find((c) => c.id === charId);
+      if (!target || target.id === activeCharacterId) return;
+      setPrevElement(activeCharacterElement ?? "");
+      setIsTransitioning(true);
+      if (transitionTimer.current) clearTimeout(transitionTimer.current);
+      transitionTimer.current = setTimeout(() => {
+        setActiveCharacter(target);
+        setFailedSplash(null);
+        setIsTransitioning(false);
+      }, 350);
+    },
+    [charactersList, activeCharacterId, activeCharacterElement],
+  );
+
+  // Aggregate substat roll distribution summary (all substats + RV-accurate pips)
   const buildRollSummary = useMemo(() => {
-    const artifacts = activeCharacter?.artifacts;
-    if (!artifacts) return [];
+    if (!activeArtifacts) return [];
     const map: Record<string, { label: string; value: number; isPercent: boolean; pips: number }> = {};
-    for (const art of artifacts) {
+    for (const art of activeArtifacts) {
+      const rarity = art.rarity ?? 5;
       for (const sub of art.substats) {
         const isPercent = sub.value.includes("%");
         const num = parseFloat(sub.value.replace(/[%+,]/g, "")) || 0;
@@ -485,14 +538,11 @@ export default function UnifiedShowcaseView({
           map[key] = { label: key, value: 0, isPercent, pips: 0 };
         }
         map[key].value += num;
-        if (key.includes("CRIT Rate")) map[key].pips += Math.round(num / 3.3);
-        else if (key.includes("CRIT DMG")) map[key].pips += Math.round(num / 6.6);
-        else if (key.includes("ATK%") || key.includes("HP%") || key.includes("Energy")) map[key].pips += Math.round(num / 4.96);
-        else map[key].pips += 1;
+        map[key].pips += scoreSubstatRoll(sub, rarity).pips;
       }
     }
     return Object.values(map);
-  }, [activeCharacter?.artifacts]);
+  }, [activeArtifacts]);
 
   const critRateNumber = useMemo(() => {
     const stat = activeCharacter?.stats.find((s) => s.label === "CRIT Rate");
@@ -631,8 +681,13 @@ export default function UnifiedShowcaseView({
         ["--element-glow" as string]: elementTheme.glow,
       }}
     >
-      {/* Dynamic Celestial Stardust Canvas */}
-      <CelestialBackground elementAccent={elementTheme.accent} element={activeCharacter.element} />
+      {/* Dynamic Celestial Stardust Canvas (controlled by FX Mode) */}
+      <CelestialBackground
+        elementAccent={elementTheme.accent}
+        element={activeCharacter.element}
+        enabled={fxMode !== "off"}
+        densityScale={fxMode === "lite" ? 0.55 : 1}
+      />
 
       {/* #2: Liquid Elemental Ink Morph — GPU-friendly gradient aurora (no heavy fixed blur shader) */}
       <div
@@ -727,6 +782,25 @@ export default function UnifiedShowcaseView({
             className="hidden"
           />
 
+          <button
+            type="button"
+            onClick={cycleFxMode}
+            className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[10px] font-mono uppercase tracking-wider text-[#c8d0de] transition-colors cursor-pointer"
+            title="Cycle visual effects mode (Full / Lite / Off)"
+          >
+            FX: {fxMode}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHistoryModalOpen(true)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[11px] font-medium text-[#d8dde6] transition-colors cursor-pointer"
+            title="View IndexedDB build history snapshots & stat diff"
+          >
+            <History className="w-3.5 h-3.5 text-[#c8a96e]" />
+            <span className="hidden lg:inline">History</span>
+          </button>
+
           {/* Feature 5: 4K Showcase Card Studio Modal Trigger */}
           <button
             type="button"
@@ -763,6 +837,69 @@ export default function UnifiedShowcaseView({
             }}
           />
         </section>
+
+        {/* Archive Account Overview Strip */}
+        {archiveOverview.totalCharacters > 0 && (
+          <section
+            aria-label="Account Archive Summary"
+            className="mt-2 mb-2 px-4 py-2.5 rounded-xl border border-white/[0.08] bg-[#101522]/85 flex flex-wrap items-center justify-between gap-3 text-[11px]"
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[#9aa5b5]">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#c8a96e] font-bold">
+                ARCHIVE OVERVIEW
+              </span>
+              <span>
+                Roster: <strong className="text-white">{archiveOverview.totalCharacters}</strong>{" "}
+                <span className="text-[10px] text-[#788496]">
+                  ({archiveOverview.liveCharacters} live · {archiveOverview.archivedCharacters} archived)
+                </span>
+              </span>
+              <span>
+                Crowned Talents: <strong className="text-[#f5d070]">{archiveOverview.totalCrownedTalents}</strong>
+              </span>
+              {archiveOverview.highestCvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestCvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest CRIT Value build"
+                >
+                  Peak CV:{" "}
+                  <strong className="text-[#f2e2be]">
+                    {archiveOverview.highestCvCharacter.name} ({archiveOverview.highestCvCharacter.value} CV)
+                  </strong>
+                </button>
+              )}
+              {archiveOverview.highestRvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestRvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest Roll Value build"
+                >
+                  Peak RV:{" "}
+                  <strong className="text-emerald-300">
+                    {archiveOverview.highestRvCharacter.name} ({archiveOverview.highestRvCharacter.value}%)
+                  </strong>
+                </button>
+              )}
+            </div>
+
+            {archiveOverview.topArtifactSets.length > 0 && (
+              <div className="hidden xl:flex items-center gap-2 text-[10px] font-mono text-[#8b97a8]">
+                <span>Top Sets:</span>
+                {archiveOverview.topArtifactSets.map((entry) => (
+                  <span
+                    key={entry.setName}
+                    className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[#d8dde6]"
+                  >
+                    {entry.setName} ({entry.characterCount})
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* =========================================================================
             SECTION 2: FEATURED CHARACTER DOSSIER (Pure Borderless Splash Art + Bento)
@@ -990,15 +1127,76 @@ export default function UnifiedShowcaseView({
                   <strong>
                     <NumberTicker value={activeCharacter.artifacts.length} /> / 5 Equipped
                   </strong>
-                  <small className="truncate">
-                    {activeSetBonuses.length
-                      ? activeSetBonuses.map((b) => `${b.count}pc ${b.setName}`).join(", ")
-                      : "Artifact set details"}
+                  <small className="truncate" title={artifactSetAnalysis.headline}>
+                    {artifactSetAnalysis.headline}
                   </small>
                 </TiltCard>
               </div>
             </div>
           </section>
+
+        {/* Archive Account Overview Strip */}
+        {archiveOverview.totalCharacters > 0 && (
+          <section
+            aria-label="Account Archive Summary"
+            className="mt-2 mb-2 px-4 py-2.5 rounded-xl border border-white/[0.08] bg-[#101522]/85 flex flex-wrap items-center justify-between gap-3 text-[11px]"
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[#9aa5b5]">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#c8a96e] font-bold">
+                ARCHIVE OVERVIEW
+              </span>
+              <span>
+                Roster: <strong className="text-white">{archiveOverview.totalCharacters}</strong>{" "}
+                <span className="text-[10px] text-[#788496]">
+                  ({archiveOverview.liveCharacters} live · {archiveOverview.archivedCharacters} archived)
+                </span>
+              </span>
+              <span>
+                Crowned Talents: <strong className="text-[#f5d070]">{archiveOverview.totalCrownedTalents}</strong>
+              </span>
+              {archiveOverview.highestCvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestCvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest CRIT Value build"
+                >
+                  Peak CV:{" "}
+                  <strong className="text-[#f2e2be]">
+                    {archiveOverview.highestCvCharacter.name} ({archiveOverview.highestCvCharacter.value} CV)
+                  </strong>
+                </button>
+              )}
+              {archiveOverview.highestRvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestRvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest Roll Value build"
+                >
+                  Peak RV:{" "}
+                  <strong className="text-emerald-300">
+                    {archiveOverview.highestRvCharacter.name} ({archiveOverview.highestRvCharacter.value}%)
+                  </strong>
+                </button>
+              )}
+            </div>
+
+            {archiveOverview.topArtifactSets.length > 0 && (
+              <div className="hidden xl:flex items-center gap-2 text-[10px] font-mono text-[#8b97a8]">
+                <span>Top Sets:</span>
+                {archiveOverview.topArtifactSets.map((entry) => (
+                  <span
+                    key={entry.setName}
+                    className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[#d8dde6]"
+                  >
+                    {entry.setName} ({entry.characterCount})
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
           {/* =========================================================================
               SECTION 3: BENTO DETAILS GRID (Combat Stats, Radar, Weapon, Artifacts, Talents)
@@ -1102,6 +1300,69 @@ export default function UnifiedShowcaseView({
                 </div>
               </section>
 
+        {/* Archive Account Overview Strip */}
+        {archiveOverview.totalCharacters > 0 && (
+          <section
+            aria-label="Account Archive Summary"
+            className="mt-2 mb-2 px-4 py-2.5 rounded-xl border border-white/[0.08] bg-[#101522]/85 flex flex-wrap items-center justify-between gap-3 text-[11px]"
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[#9aa5b5]">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#c8a96e] font-bold">
+                ARCHIVE OVERVIEW
+              </span>
+              <span>
+                Roster: <strong className="text-white">{archiveOverview.totalCharacters}</strong>{" "}
+                <span className="text-[10px] text-[#788496]">
+                  ({archiveOverview.liveCharacters} live · {archiveOverview.archivedCharacters} archived)
+                </span>
+              </span>
+              <span>
+                Crowned Talents: <strong className="text-[#f5d070]">{archiveOverview.totalCrownedTalents}</strong>
+              </span>
+              {archiveOverview.highestCvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestCvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest CRIT Value build"
+                >
+                  Peak CV:{" "}
+                  <strong className="text-[#f2e2be]">
+                    {archiveOverview.highestCvCharacter.name} ({archiveOverview.highestCvCharacter.value} CV)
+                  </strong>
+                </button>
+              )}
+              {archiveOverview.highestRvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestRvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest Roll Value build"
+                >
+                  Peak RV:{" "}
+                  <strong className="text-emerald-300">
+                    {archiveOverview.highestRvCharacter.name} ({archiveOverview.highestRvCharacter.value}%)
+                  </strong>
+                </button>
+              )}
+            </div>
+
+            {archiveOverview.topArtifactSets.length > 0 && (
+              <div className="hidden xl:flex items-center gap-2 text-[10px] font-mono text-[#8b97a8]">
+                <span>Top Sets:</span>
+                {archiveOverview.topArtifactSets.map((entry) => (
+                  <span
+                    key={entry.setName}
+                    className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[#d8dde6]"
+                  >
+                    {entry.setName} ({entry.characterCount})
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
               {/* 2. Equipped Weapon Panel with Feature 12: Levitation & Radiant Glow */}
               <section id="section-weapon" className="build-panel weapon-panel">
                 <div className="panel-header">
@@ -1167,6 +1428,69 @@ export default function UnifiedShowcaseView({
                 )}
               </section>
 
+        {/* Archive Account Overview Strip */}
+        {archiveOverview.totalCharacters > 0 && (
+          <section
+            aria-label="Account Archive Summary"
+            className="mt-2 mb-2 px-4 py-2.5 rounded-xl border border-white/[0.08] bg-[#101522]/85 flex flex-wrap items-center justify-between gap-3 text-[11px]"
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[#9aa5b5]">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#c8a96e] font-bold">
+                ARCHIVE OVERVIEW
+              </span>
+              <span>
+                Roster: <strong className="text-white">{archiveOverview.totalCharacters}</strong>{" "}
+                <span className="text-[10px] text-[#788496]">
+                  ({archiveOverview.liveCharacters} live · {archiveOverview.archivedCharacters} archived)
+                </span>
+              </span>
+              <span>
+                Crowned Talents: <strong className="text-[#f5d070]">{archiveOverview.totalCrownedTalents}</strong>
+              </span>
+              {archiveOverview.highestCvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestCvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest CRIT Value build"
+                >
+                  Peak CV:{" "}
+                  <strong className="text-[#f2e2be]">
+                    {archiveOverview.highestCvCharacter.name} ({archiveOverview.highestCvCharacter.value} CV)
+                  </strong>
+                </button>
+              )}
+              {archiveOverview.highestRvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestRvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest Roll Value build"
+                >
+                  Peak RV:{" "}
+                  <strong className="text-emerald-300">
+                    {archiveOverview.highestRvCharacter.name} ({archiveOverview.highestRvCharacter.value}%)
+                  </strong>
+                </button>
+              )}
+            </div>
+
+            {archiveOverview.topArtifactSets.length > 0 && (
+              <div className="hidden xl:flex items-center gap-2 text-[10px] font-mono text-[#8b97a8]">
+                <span>Top Sets:</span>
+                {archiveOverview.topArtifactSets.map((entry) => (
+                  <span
+                    key={entry.setName}
+                    className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[#d8dde6]"
+                  >
+                    {entry.setName} ({entry.characterCount})
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
               {/* 3. Artifacts Panel (Feature 9: Holographic Foil, Feature 10: Set Resonance Glow, Feature 11: Roll Pips) */}
               <section id="section-artifacts" className="build-panel artifacts-panel">
                 <div className="panel-header">
@@ -1177,6 +1501,9 @@ export default function UnifiedShowcaseView({
                     {totalArtifactCV && (
                       <span className="artifact-total-cv-pill">
                         Total Substat CV: <NumberTicker value={parseFloat(totalArtifactCV)} decimalPlaces={1} />
+                        {totalCharacterRV > 0 && (
+                          <> · <span className="text-emerald-300">{totalCharacterRV}% RV</span></>
+                        )}
                       </span>
                     )}
                   </div>
@@ -1210,28 +1537,44 @@ export default function UnifiedShowcaseView({
                   </div>
                 </div>
 
-                {/* Feature 7: Artifact Set Resonance Flow Conduit Banner */}
+                {/* Feature 7: Artifact Set Resonance Flow Conduit Banner + 2pc/4pc Bonus Descriptions */}
                 {activeSetBonuses.length > 0 && (
                   <div
-                    className="mb-3 px-3 py-1.5 rounded-lg border flex items-center justify-between text-[10px]"
+                    className="mb-3 px-3 py-2 rounded-lg border space-y-1.5 text-[10px]"
                     style={{
                       backgroundColor: `${elementTheme.accent}12`,
                       borderColor: `${elementTheme.accent}35`,
                       color: "#f2e2be",
                     }}
                   >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="w-1.5 h-1.5 rounded-full animate-ping"
-                        style={{ backgroundColor: elementTheme.accent }}
-                      />
-                      <span className="font-mono font-bold uppercase tracking-wider">
-                        Set Resonance Conduit: {activeSetBonuses.map((b) => `${b.count}pc ${b.setName}`).join(" · ")}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-1.5 h-1.5 rounded-full animate-ping"
+                          style={{ backgroundColor: elementTheme.accent }}
+                        />
+                        <span className="font-mono font-bold uppercase tracking-wider">
+                          {artifactSetAnalysis.headline}
+                        </span>
+                      </div>
+                      <span className="text-[9px] font-mono font-bold shrink-0" style={{ color: elementTheme.accent }}>
+                        ⚡ CIRCUIT ACTIVE
                       </span>
                     </div>
-                    <span className="text-[9px] font-mono font-bold" style={{ color: elementTheme.accent }}>
-                      ⚡ CIRCUIT ACTIVE
-                    </span>
+
+                    {activeSetBonuses.some((s) => s.bonusText) && (
+                      <div className="space-y-1 pt-1 border-t border-white/10 text-[10px] text-[#cfd7e3]">
+                        {activeSetBonuses
+                          .filter((s) => s.activeTier > 0 && (s.twoPieceText || s.bonusText))
+                          .map((s) => (
+                            <div key={s.setName} className="leading-snug">
+                              <strong className="text-[#f2e2be]">{s.activeTier}pc {s.setName}:</strong>{" "}
+                              {s.activeTier === 4 && s.twoPieceText ? `${s.twoPieceText} ` : ""}
+                              {s.bonusText}
+                            </div>
+                          ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1242,6 +1585,7 @@ export default function UnifiedShowcaseView({
                       ((artifact.setName && artifact.setName === hoveredSetBonus) ||
                         (!artifact.setName && hoveredSetBonus === artifact.slot))
                     );
+                    const isFlexPiece = artifactSetAnalysis.flexArtifactKeys.has(getArtifactKey(artifact, index));
 
                     return (
                       <TiltCard
@@ -1276,7 +1620,17 @@ export default function UnifiedShowcaseView({
                                 kind="artifact"
                               />
                               <div className="artifact-build-top">
-                                <div className="artifact-slot-badge">{artifact.slot}</div>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <div className="artifact-slot-badge">{artifact.slot}</div>
+                                  {isFlexPiece && (
+                                    <span
+                                      className="px-1.5 py-0.2 rounded border border-amber-400/40 bg-amber-400/10 text-[8px] font-mono font-bold uppercase text-amber-300"
+                                      title="Off-piece (Flex slot)"
+                                    >
+                                      FLEX
+                                    </span>
+                                  )}
+                                </div>
                                 <h3>{artifact.name || `${artifact.setName || "Artifact"} · ${artifact.slot}`}</h3>
                                 <p className="artifact-set-name">{artifact.setName || "Artifact Set"}</p>
                               </div>
@@ -1354,6 +1708,69 @@ export default function UnifiedShowcaseView({
                 )}
               </section>
 
+        {/* Archive Account Overview Strip */}
+        {archiveOverview.totalCharacters > 0 && (
+          <section
+            aria-label="Account Archive Summary"
+            className="mt-2 mb-2 px-4 py-2.5 rounded-xl border border-white/[0.08] bg-[#101522]/85 flex flex-wrap items-center justify-between gap-3 text-[11px]"
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[#9aa5b5]">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#c8a96e] font-bold">
+                ARCHIVE OVERVIEW
+              </span>
+              <span>
+                Roster: <strong className="text-white">{archiveOverview.totalCharacters}</strong>{" "}
+                <span className="text-[10px] text-[#788496]">
+                  ({archiveOverview.liveCharacters} live · {archiveOverview.archivedCharacters} archived)
+                </span>
+              </span>
+              <span>
+                Crowned Talents: <strong className="text-[#f5d070]">{archiveOverview.totalCrownedTalents}</strong>
+              </span>
+              {archiveOverview.highestCvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestCvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest CRIT Value build"
+                >
+                  Peak CV:{" "}
+                  <strong className="text-[#f2e2be]">
+                    {archiveOverview.highestCvCharacter.name} ({archiveOverview.highestCvCharacter.value} CV)
+                  </strong>
+                </button>
+              )}
+              {archiveOverview.highestRvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestRvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest Roll Value build"
+                >
+                  Peak RV:{" "}
+                  <strong className="text-emerald-300">
+                    {archiveOverview.highestRvCharacter.name} ({archiveOverview.highestRvCharacter.value}%)
+                  </strong>
+                </button>
+              )}
+            </div>
+
+            {archiveOverview.topArtifactSets.length > 0 && (
+              <div className="hidden xl:flex items-center gap-2 text-[10px] font-mono text-[#8b97a8]">
+                <span>Top Sets:</span>
+                {archiveOverview.topArtifactSets.map((entry) => (
+                  <span
+                    key={entry.setName}
+                    className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[#d8dde6]"
+                  >
+                    {entry.setName} ({entry.characterCount})
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
               {/* 4. Talents & Constellations Section */}
               <section id="section-talents" className="contents">
                 {/* Talents Panel */}
@@ -1424,8 +1841,134 @@ export default function UnifiedShowcaseView({
                   />
                 </div>
               </section>
+
+        {/* Archive Account Overview Strip */}
+        {archiveOverview.totalCharacters > 0 && (
+          <section
+            aria-label="Account Archive Summary"
+            className="mt-2 mb-2 px-4 py-2.5 rounded-xl border border-white/[0.08] bg-[#101522]/85 flex flex-wrap items-center justify-between gap-3 text-[11px]"
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[#9aa5b5]">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#c8a96e] font-bold">
+                ARCHIVE OVERVIEW
+              </span>
+              <span>
+                Roster: <strong className="text-white">{archiveOverview.totalCharacters}</strong>{" "}
+                <span className="text-[10px] text-[#788496]">
+                  ({archiveOverview.liveCharacters} live · {archiveOverview.archivedCharacters} archived)
+                </span>
+              </span>
+              <span>
+                Crowned Talents: <strong className="text-[#f5d070]">{archiveOverview.totalCrownedTalents}</strong>
+              </span>
+              {archiveOverview.highestCvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestCvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest CRIT Value build"
+                >
+                  Peak CV:{" "}
+                  <strong className="text-[#f2e2be]">
+                    {archiveOverview.highestCvCharacter.name} ({archiveOverview.highestCvCharacter.value} CV)
+                  </strong>
+                </button>
+              )}
+              {archiveOverview.highestRvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestRvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest Roll Value build"
+                >
+                  Peak RV:{" "}
+                  <strong className="text-emerald-300">
+                    {archiveOverview.highestRvCharacter.name} ({archiveOverview.highestRvCharacter.value}%)
+                  </strong>
+                </button>
+              )}
+            </div>
+
+            {archiveOverview.topArtifactSets.length > 0 && (
+              <div className="hidden xl:flex items-center gap-2 text-[10px] font-mono text-[#8b97a8]">
+                <span>Top Sets:</span>
+                {archiveOverview.topArtifactSets.map((entry) => (
+                  <span
+                    key={entry.setName}
+                    className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[#d8dde6]"
+                  >
+                    {entry.setName} ({entry.characterCount})
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
             </div>
           </section>
+
+        {/* Archive Account Overview Strip */}
+        {archiveOverview.totalCharacters > 0 && (
+          <section
+            aria-label="Account Archive Summary"
+            className="mt-2 mb-2 px-4 py-2.5 rounded-xl border border-white/[0.08] bg-[#101522]/85 flex flex-wrap items-center justify-between gap-3 text-[11px]"
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[#9aa5b5]">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#c8a96e] font-bold">
+                ARCHIVE OVERVIEW
+              </span>
+              <span>
+                Roster: <strong className="text-white">{archiveOverview.totalCharacters}</strong>{" "}
+                <span className="text-[10px] text-[#788496]">
+                  ({archiveOverview.liveCharacters} live · {archiveOverview.archivedCharacters} archived)
+                </span>
+              </span>
+              <span>
+                Crowned Talents: <strong className="text-[#f5d070]">{archiveOverview.totalCrownedTalents}</strong>
+              </span>
+              {archiveOverview.highestCvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestCvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest CRIT Value build"
+                >
+                  Peak CV:{" "}
+                  <strong className="text-[#f2e2be]">
+                    {archiveOverview.highestCvCharacter.name} ({archiveOverview.highestCvCharacter.value} CV)
+                  </strong>
+                </button>
+              )}
+              {archiveOverview.highestRvCharacter && (
+                <button
+                  type="button"
+                  onClick={() => selectCharacterById(archiveOverview.highestRvCharacter!.id)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Jump to highest Roll Value build"
+                >
+                  Peak RV:{" "}
+                  <strong className="text-emerald-300">
+                    {archiveOverview.highestRvCharacter.name} ({archiveOverview.highestRvCharacter.value}%)
+                  </strong>
+                </button>
+              )}
+            </div>
+
+            {archiveOverview.topArtifactSets.length > 0 && (
+              <div className="hidden xl:flex items-center gap-2 text-[10px] font-mono text-[#8b97a8]">
+                <span>Top Sets:</span>
+                {archiveOverview.topArtifactSets.map((entry) => (
+                  <span
+                    key={entry.setName}
+                    className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[#d8dde6]"
+                  >
+                    {entry.setName} ({entry.characterCount})
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         </div>
       </main>
 
@@ -1440,20 +1983,33 @@ export default function UnifiedShowcaseView({
         />
       )}
 
-      {/* React Bits Glow Cursor with Dynamic Elemental Color & Burst */}
-      <GlowCursor
-        color={elementTheme.accent}
-        secondaryColor={elementTheme.glow}
-        trailWidth={4}
-        intensity={1.3}
-        linger={1.4}
-        glow={1.1}
-        hotspot={0.8}
-        clickBurst={true}
-        quality="low"
-        maxDevicePixelRatio={1}
-        className="pointer-events-none fixed inset-0 z-[9999] w-screen h-screen overflow-hidden"
-      />
+      {/* IndexedDB Build History & Snapshot Diff Modal (Lazy-loaded on open) */}
+      {historyModalOpen && (
+        <BuildHistoryModal
+          uid={profile.uid}
+          character={activeCharacter}
+          elementAccent={elementTheme.accent}
+          isOpen={historyModalOpen}
+          onClose={() => setHistoryModalOpen(false)}
+        />
+      )}
+
+      {/* Lazy-Loaded React Bits Glow Cursor (active in Full FX mode only) */}
+      {fxMode === "full" && (
+        <GlowCursor
+          color={elementTheme.accent}
+          secondaryColor={elementTheme.glow}
+          trailWidth={4}
+          intensity={1.3}
+          linger={1.4}
+          glow={1.1}
+          hotspot={0.8}
+          clickBurst={true}
+          quality="low"
+          maxDevicePixelRatio={1}
+          className="pointer-events-none fixed inset-0 z-[9999] w-screen h-screen overflow-hidden"
+        />
+      )}
 
       {/* Lightweight Static Character Switcher Rail on Left Edge */}
       <Dock
