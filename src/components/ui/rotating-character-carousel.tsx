@@ -129,6 +129,7 @@ export default function RotatingCharacterCarousel({
           ? `${char.element || "Character"} · Archived`
           : char.element || "Character",
       character: char,
+      accent: ELEMENT_THEMES[char.element || ""]?.accent ?? DEFAULT_ELEMENT_THEME.accent,
       id: char.id,
     }));
   }, [filteredCharacters]);

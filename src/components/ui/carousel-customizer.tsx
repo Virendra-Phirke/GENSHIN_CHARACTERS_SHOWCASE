@@ -55,7 +55,7 @@ export const DEFAULT_CAROUSEL_CONFIG: CarouselCustomConfig = {
   fadeColor: "#000000",
   depthFade: 0.21,
   innerShade: 0.82,
-  cornerRadius: 0,
+  cornerRadius: 12,
   captions: false,
 };
 

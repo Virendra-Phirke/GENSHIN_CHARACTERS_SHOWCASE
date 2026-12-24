@@ -958,6 +958,8 @@ const CircularCarousel = ({
       <div
         key={`${back ? 'b' : 'f'}${tile.index}`}
         className="circular-carousel__tile"
+        data-edge-first={first ? '' : undefined}
+        data-edge-last={last ? '' : undefined}
         style={{ ...box, transform: tile.move + (back ? flip : '') }}
         aria-hidden="true"
       >
@@ -1037,6 +1039,8 @@ const CircularCarousel = ({
                   }}
                   className="circular-carousel__card"
                   data-cc-index={index}
+                  data-active={index === active ? '' : undefined}
+                  style={item.accent ? { '--cc-card-accent': item.accent } : undefined}
                   role="group"
                   aria-roledescription="slide"
                   aria-label={`${item.title || item.alt || `Image ${index + 1}`}, ${index + 1} of ${count}`}
@@ -1048,9 +1052,9 @@ const CircularCarousel = ({
                       className="circular-carousel__name-plate"
                       style={{
                         position: 'absolute',
-                        left: -cardW / 2,
-                        top: cardH / 2 - 54,
-                        width: cardW,
+                        left: -cardW / 2 + 1,
+                        top: cardH / 2 - 55,
+                        width: Math.max(0, cardW - 2),
                         height: 54,
                         transform: 'translateZ(2px)',
                         pointerEvents: 'none',

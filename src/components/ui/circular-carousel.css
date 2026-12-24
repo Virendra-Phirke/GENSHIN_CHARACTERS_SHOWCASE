@@ -92,6 +92,47 @@
   top: 0;
   width: 100%;
   overflow: hidden;
+  border: 0 solid rgba(226, 232, 240, 0.2);
+  border-top-width: 1px;
+  border-bottom-width: 1px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: border-color 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.circular-carousel__tile[data-edge-first] > .circular-carousel__frame {
+  border-left-width: 1px;
+}
+
+.circular-carousel__tile[data-edge-last] > .circular-carousel__frame {
+  border-right-width: 1px;
+}
+
+/* Vertical wheel/x-axis cards join top-to-bottom instead of left-to-right */
+.circular-carousel[data-axis='x'] .circular-carousel__frame {
+  border-top-width: 0;
+  border-bottom-width: 0;
+  border-left-width: 1px;
+  border-right-width: 1px;
+}
+
+.circular-carousel[data-axis='x'] .circular-carousel__tile[data-edge-first] > .circular-carousel__frame {
+  border-top-width: 1px;
+}
+
+.circular-carousel[data-axis='x'] .circular-carousel__tile[data-edge-last] > .circular-carousel__frame {
+  border-bottom-width: 1px;
+}
+
+.circular-carousel__card[data-active] .circular-carousel__frame {
+  border-color: var(--cc-card-accent, #c8a96e);
+  border-color: color-mix(in srgb, var(--cc-card-accent, #c8a96e) 68%, rgba(255, 255, 255, 0.24));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .circular-carousel__card:not([data-active]):hover .circular-carousel__frame {
+    border-color: rgba(241, 245, 249, 0.44);
+  }
 }
 
 .circular-carousel__photo {
@@ -136,23 +177,23 @@
 
 .circular-carousel__name-tag {
   width: 100%;
-  padding: 16px 8px 12px;
-  background: linear-gradient(to top, rgba(11, 15, 22, 0.95) 0%, rgba(11, 15, 22, 0.6) 60%, transparent 100%);
+  padding: 16px 10px 11px;
+  background: linear-gradient(to top, rgba(10, 14, 22, 0.92) 0%, rgba(10, 14, 22, 0.52) 62%, transparent 100%);
   text-align: center;
-  border-bottom-left-radius: var(--cc-radius);
-  border-bottom-right-radius: var(--cc-radius);
+  border-bottom-left-radius: max(0px, calc(var(--cc-radius) - 1px));
+  border-bottom-right-radius: max(0px, calc(var(--cc-radius) - 1px));
 }
 
 .circular-carousel__name-tag span {
   display: block;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   color: #f1f3f7;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
 }
 
 .circular-carousel__caption {
