@@ -46,7 +46,7 @@ export const DEFAULT_CAROUSEL_CONFIG: CarouselCustomConfig = {
   direction: "left",
   bounceInterval: 8,
   momentum: 1,
-  parallax: 0.3,
+  parallax: 0,
   stretch: 0,
   snap: true,
   pauseOnHover: false,

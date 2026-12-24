@@ -3,7 +3,7 @@ import {
   DEFAULT_CAROUSEL_CONFIG,
 } from "@/components/ui/carousel-customizer";
 
-export const CAROUSEL_STORAGE_KEY = "genshin_carousel_custom_config_v9";
+export const CAROUSEL_STORAGE_KEY = "genshin_carousel_custom_config_v10";
 
 const LEGACY_KEYS = [
   "genshin_carousel_custom_config_v1",
@@ -14,6 +14,7 @@ const LEGACY_KEYS = [
   "genshin_carousel_custom_config_v6",
   "genshin_carousel_custom_config_v7",
   "genshin_carousel_custom_config_v8",
+  "genshin_carousel_custom_config_v9",
 ];
 
 export function readCarouselConfig(): CarouselCustomConfig {
