@@ -652,11 +652,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ uid
   let promise = inFlightRequests.get(uid);
 
   if (!promise) {
-    const task = fetchAndNormalizeShowcase(uid);
-    inFlightRequests.set(uid, task);
-    promise = task.finally(() => {
+    promise = fetchAndNormalizeShowcase(uid).finally(() => {
       inFlightRequests.delete(uid);
     });
+    inFlightRequests.set(uid, promise);
   }
 
   try {

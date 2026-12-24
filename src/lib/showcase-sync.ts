@@ -61,10 +61,12 @@ export async function loadShowcaseWithArchive(
           source: "cache",
           added: 0,
           updated: 0,
-          warning: "Live sync returned an empty or invalid response; showing archived builds.",
+          warning: `Live sync returned an empty/invalid response (HTTP ${response.status}); showing archived builds.`,
         };
       }
-      throw new Error("Showcase service returned an empty or invalid response. Please try again.");
+      throw new Error(
+        `Showcase service returned an empty or invalid response (HTTP ${response.status}). Please try again.`,
+      );
     }
 
     if (!response.ok) {
