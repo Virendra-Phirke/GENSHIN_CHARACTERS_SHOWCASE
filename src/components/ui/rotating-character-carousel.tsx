@@ -16,15 +16,12 @@ interface RotatingCharacterCarouselProps {
   onSelectCharacter: (character: ShowcaseCharacter) => void;
 }
 
-type RosterFilter = "all" | "live" | "archived";
-
 export default function RotatingCharacterCarousel({
   characters,
   activeCharacterId,
   onSelectCharacter,
 }: RotatingCharacterCarouselProps) {
   const [isMobile, setIsMobile] = useState(false);
-  const [rosterFilter, setRosterFilter] = useState<RosterFilter>("all");
   const [config, setConfig] = useState<CarouselCustomConfig>(DEFAULT_CAROUSEL_CONFIG);
 
   // Hydrate carousel config saved on /config and sync across tabs
@@ -51,33 +48,13 @@ export default function RotatingCharacterCarousel({
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  const liveCount = useMemo(
-    () => characters.filter((c) => c.inCurrentShowcase !== false).length,
-    [characters],
-  );
-  const archivedCount = characters.length - liveCount;
-
-  const filteredCharacters = useMemo(() => {
-    if (archivedCount === 0 || rosterFilter === "all") return characters;
-    if (rosterFilter === "live") {
-      const live = characters.filter((c) => c.inCurrentShowcase !== false);
-      return live.length ? live : characters;
-    }
-    const archived = characters.filter((c) => c.inCurrentShowcase === false);
-    return archived.length ? archived : characters;
-  }, [characters, archivedCount, rosterFilter]);
-
-  const activeChar =
-    filteredCharacters.find((c) => c.id === activeCharacterId) ||
-    characters.find((c) => c.id === activeCharacterId) ||
-    filteredCharacters[0] ||
-    characters[0];
+  const activeChar = characters.find((c) => c.id === activeCharacterId) || characters[0];
   const theme = ELEMENT_THEMES[activeChar?.element || ""] ?? DEFAULT_ELEMENT_THEME;
   const activeElement = { accent: theme.accent, bg: theme.wash, glow: theme.glow };
 
   // Prepare items for CircularCarousel from react-bits
   const items = useMemo(() => {
-    return filteredCharacters.map((char) => ({
+    return characters.map((char) => ({
       src: char.image || char.imageFallback || "",
       fallback: char.imageFallback || char.image || "",
       alt: char.name,
@@ -90,7 +67,7 @@ export default function RotatingCharacterCarousel({
       accent: ELEMENT_THEMES[char.element || ""]?.accent ?? DEFAULT_ELEMENT_THEME.accent,
       id: char.id,
     }));
-  }, [filteredCharacters]);
+  }, [characters]);
 
   // Responsive adjusted card width and gap
   const effectiveCardWidth = isMobile
@@ -110,8 +87,7 @@ export default function RotatingCharacterCarousel({
                 CELESTIAL ROSTER
               </span>
               <span className="text-[9px] font-mono text-[#788496]">
-                ({filteredCharacters.length}
-                {archivedCount > 0 ? ` / ${characters.length} ARCHIVED` : " CHARACTERS"})
+                ({characters.length} CHARACTERS)
               </span>
             </div>
             <h3 className="carousel-heading text-lg font-medium tracking-tight text-[#edf0f5]">
@@ -119,36 +95,6 @@ export default function RotatingCharacterCarousel({
             </h3>
           </div>
         </div>
-
-        {/* Right Side Roster Filter */}
-        {archivedCount > 0 && (
-          <div
-            className="flex items-center p-0.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[11px] font-medium"
-            role="group"
-            aria-label="Filter showcase characters"
-          >
-            {(
-              [
-                { id: "all", label: `All (${characters.length})` },
-                { id: "live", label: `Live (${liveCount})` },
-                { id: "archived", label: `Archived (${archivedCount})` },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setRosterFilter(tab.id)}
-                className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                  rosterFilter === tab.id
-                    ? "bg-[#c8a96e]/20 text-[#f2e2be] border border-[#c8a96e]/40"
-                    : "text-[#929baa] hover:text-white border border-transparent"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* 3D Panorama CircularCarousel Stage */}
