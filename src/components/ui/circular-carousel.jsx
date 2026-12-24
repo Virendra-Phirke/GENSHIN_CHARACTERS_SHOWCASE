@@ -268,6 +268,7 @@ const CircularCarousel = ({
   const cameraRef = useRef(null);
   const ringRef = useRef(null);
   const cardRefs = useRef([]);
+  const shadeRefs = useRef([]);
   const interactionTimerRef = useRef(null);
   const wakeRef = useRef(() => {});
   const measureRef = useRef(() => {});
@@ -298,7 +299,9 @@ const CircularCarousel = ({
     fit: 1,
     shift: 0,
     drop: 0,
-    last: 0
+    last: 0,
+    lastCardGeomKey: null,
+    lastShadeValues: []
   });
 
   const settings = {
@@ -639,29 +642,49 @@ const CircularCarousel = ({
         ring.style.transform = `rotateY(${angle}deg)`;
       }
 
-      for (let index = 0; index < s.count; index++) {
-        const card = cardRefs.current[index];
-        if (!card) continue;
-        const base = index * s.step;
-        const mod = introCard(elapsed, base);
-        const r = R * mod.radius;
-        let transform;
-        if (s.axis === 'x') {
-          transform = `rotateX(${-base}deg) translateZ(${r}px)`;
-        } else if (s.layout.inward) {
-          transform = `rotateY(${base}deg) translateZ(${-r}px)`;
-        } else {
-          transform = `rotateY(${base}deg) translateZ(${r}px)`;
-          if (s.layout.billboard) transform += ` rotateY(${-(base + angle)}deg)`;
-        }
-        if (mod.lift) transform += s.axis === 'x' ? ` translateX(${mod.lift}px)` : ` translateY(${mod.lift}px)`;
-        card.style.transform = transform;
+      // Only rewrite per-card transforms when geometry, intro, or billboard orientation changes
+      const cardGeomKey = `${R.toFixed(2)}|${s.count}|${Boolean(state.intro)}|${s.axis}|${s.layout.inward}|${s.layout.billboard}`;
+      const updateCardTransforms =
+        s.layout.billboard || Boolean(state.intro) || state.lastCardGeomKey !== cardGeomKey;
+      state.lastCardGeomKey = cardGeomKey;
 
+      for (let index = 0; index < s.count; index++) {
+        if (updateCardTransforms) {
+          const card = cardRefs.current[index];
+          if (card) {
+            const base = index * s.step;
+            const mod = introCard(elapsed, base);
+            const r = R * mod.radius;
+            let transform;
+            if (s.axis === 'x') {
+              transform = `rotateX(${-base}deg) translateZ(${r}px)`;
+            } else if (s.layout.inward) {
+              transform = `rotateY(${base}deg) translateZ(${-r}px)`;
+            } else {
+              transform = `rotateY(${base}deg) translateZ(${r}px)`;
+              if (s.layout.billboard) transform += ` rotateY(${-(base + angle)}deg)`;
+            }
+            if (mod.lift) transform += s.axis === 'x' ? ` translateX(${mod.lift}px)` : ` translateY(${mod.lift}px)`;
+            card.style.transform = transform;
+          }
+        }
+
+        // Direct shade opacity write (avoids inherited --cc-depth CSS variable recalc across tiles)
+        const base = index * s.step;
         const world = wrap(base + angle);
         const facing = Math.cos(world * TO_RAD);
-        card.style.visibility = '';
         const fade = Math.min(0.42, s.depthFade * Math.pow((1 - facing) / 2, 1.25));
-        card.style.setProperty('--cc-depth', fade.toFixed(3));
+        const fadeStr = fade.toFixed(2);
+        if (state.lastShadeValues[index] !== fadeStr) {
+          state.lastShadeValues[index] = fadeStr;
+          const shades = shadeRefs.current[index];
+          if (shades) {
+            for (let k = 0; k < shades.length; k++) {
+              const el = shades[k];
+              if (el) el.style.opacity = fadeStr;
+            }
+          }
+        }
       }
 
       const index = ((Math.round(-state.angle / s.step) % s.count) + s.count) % s.count || 0;
@@ -733,7 +756,8 @@ const CircularCarousel = ({
       wake();
     };
     const onScroll = () => {
-      state.cachedRect = root.getBoundingClientRect();
+      // Invalidate lazily so scrolling never triggers forced layout getBoundingClientRect()
+      state.cachedRect = null;
     };
     root.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -756,6 +780,8 @@ const CircularCarousel = ({
 
   useLayoutEffect(() => {
     stateRef.current.lastRenderKey = null;
+    stateRef.current.lastCardGeomKey = null;
+    stateRef.current.lastShadeValues = [];
     measureRef.current();
     wakeRef.current();
   }, [radius, cardW, cardH, tiltValue, perspective, preset, captions, count, direction, autoplay, speed]);
@@ -792,7 +818,11 @@ const CircularCarousel = ({
   }, [resetInteractionTimer]);
 
   const updatePointer = event => {
-    const rect = stateRef.current.cachedRect ?? rootRef.current?.getBoundingClientRect();
+    let rect = stateRef.current.cachedRect;
+    if (!rect && rootRef.current) {
+      rect = rootRef.current.getBoundingClientRect();
+      stateRef.current.cachedRect = rect;
+    }
     if (!rect || !rect.width || !rect.height) return;
     const pointer = stateRef.current.pointer;
     pointer.x = clamp(((event.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
@@ -993,7 +1023,13 @@ const CircularCarousel = ({
             />
           )}
           {back && <div className="circular-carousel__inner" />}
-          <div className="circular-carousel__shade" />
+          <div
+            ref={el => {
+              const bucket = shadeRefs.current[index] || (shadeRefs.current[index] = []);
+              bucket[back ? tile.total + tile.index : tile.index] = el;
+            }}
+            className="circular-carousel__shade"
+          />
         </div>
       </div>
     );
@@ -1062,7 +1098,10 @@ const CircularCarousel = ({
                       }}
                     >
                       <div className="circular-carousel__name-tag">
-                        <span>{item.title}</span>
+                        <span className="circular-carousel__name-row">
+                          <i className="circular-carousel__element-dot" aria-hidden="true" />
+                          <span className="circular-carousel__name-text">{item.title}</span>
+                        </span>
                       </div>
                     </div>
                   )}
