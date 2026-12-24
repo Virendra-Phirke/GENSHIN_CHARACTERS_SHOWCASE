@@ -108,6 +108,8 @@ function EquipmentArtwork({
           alt={alt}
           fill
           unoptimized
+          loading="lazy"
+          decoding="async"
           sizes={kind === "weapon" ? "200px" : "120px"}
           quality={85}
           className="equipment-artwork-image"
@@ -147,6 +149,8 @@ function TalentOrConstIcon({
       alt={alt}
       fill
       unoptimized
+      loading="lazy"
+      decoding="async"
       sizes="56px"
       quality={85}
       className="talent-icon-img"

@@ -154,6 +154,8 @@ function ConstellationStarMap({
                     alt={nodeTitle}
                     fill
                     unoptimized
+                    loading="lazy"
+                    decoding="async"
                     sizes="28px"
                     className="object-contain p-0.5"
                   />

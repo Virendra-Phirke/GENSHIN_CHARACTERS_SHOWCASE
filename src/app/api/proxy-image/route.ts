@@ -21,14 +21,54 @@ function emptyWebpResponse() {
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_REDIRECT_HOPS = 2;
 const SAFE_IMAGE_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const MAX_CACHE_ENTRIES = 80;
+const MAX_CACHE_BYTES = 12 * 1024 * 1024;
 
-function buildImageHeaders(contentType: string): Record<string, string> {
-  return {
+type CachedImage = { bytes: Uint8Array; contentType: string };
+const imageCache = new Map<string, CachedImage>();
+const inFlightImages = new Map<string, Promise<CachedImage | null>>();
+let cachedBytesTotal = 0;
+
+function readCachedImage(key: string): CachedImage | undefined {
+  const entry = imageCache.get(key);
+  if (!entry) return undefined;
+  // Refresh LRU recency
+  imageCache.delete(key);
+  imageCache.set(key, entry);
+  return entry;
+}
+
+function storeCachedImage(key: string, entry: CachedImage) {
+  if (entry.bytes.byteLength > 2 * 1024 * 1024) return;
+  const existing = imageCache.get(key);
+  if (existing) {
+    cachedBytesTotal -= existing.bytes.byteLength;
+    imageCache.delete(key);
+  }
+  while (
+    (imageCache.size >= MAX_CACHE_ENTRIES ||
+      cachedBytesTotal + entry.bytes.byteLength > MAX_CACHE_BYTES) &&
+    imageCache.size > 0
+  ) {
+    const oldestKey = imageCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = imageCache.get(oldestKey);
+    if (oldest) cachedBytesTotal -= oldest.bytes.byteLength;
+    imageCache.delete(oldestKey);
+  }
+  imageCache.set(key, entry);
+  cachedBytesTotal += entry.bytes.byteLength;
+}
+
+function buildImageHeaders(contentType: string, cacheStatus?: "HIT" | "MISS"): Record<string, string> {
+  const headers: Record<string, string> = {
     "Content-Type": contentType,
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'",
     "Cache-Control": "public, max-age=604800, immutable",
   };
+  if (cacheStatus) headers["X-Proxy-Cache"] = cacheStatus;
+  return headers;
 }
 
 async function fetchValidatedImage(initialUrl: URL, signal: AbortSignal): Promise<Response | null> {
@@ -58,6 +98,52 @@ async function fetchValidatedImage(initialUrl: URL, signal: AbortSignal): Promis
   return null;
 }
 
+async function loadAndEncodeImage(
+  parsed: URL,
+  targetWidth: number | undefined,
+  targetQuality: number,
+): Promise<CachedImage | null> {
+  const response = await fetchValidatedImage(parsed, AbortSignal.timeout(8000));
+  if (!response || !response.ok) return null;
+
+  const contentLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_BYTES) return null;
+
+  const rawContentType = (response.headers.get("content-type") || "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+  const arrayBuffer = await response.arrayBuffer();
+  if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) return null;
+
+  const inputBuffer = Buffer.from(arrayBuffer);
+  const isAlreadyWebp =
+    rawContentType === "image/webp" || parsed.pathname.toLowerCase().endsWith(".webp");
+
+  if (
+    isAlreadyWebp &&
+    !targetWidth &&
+    (!rawContentType || SAFE_IMAGE_MIME_TYPES.has(rawContentType))
+  ) {
+    return { bytes: new Uint8Array(inputBuffer), contentType: "image/webp" };
+  }
+
+  try {
+    const pipeline = targetWidth
+      ? sharp(inputBuffer).resize({ width: targetWidth, withoutEnlargement: true })
+      : sharp(inputBuffer);
+    const webpBuffer = await pipeline
+      .webp({ quality: targetQuality, alphaQuality: 95, effort: 4 })
+      .toBuffer();
+
+    return { bytes: new Uint8Array(webpBuffer), contentType: "image/webp" };
+  } catch {
+    // Never reflect raw HTML/SVG payloads back on our origin if sharp rejects input
+    if (!SAFE_IMAGE_MIME_TYPES.has(rawContentType)) return null;
+    return { bytes: new Uint8Array(inputBuffer), contentType: rawContentType };
+  }
+}
+
 export async function GET(req: NextRequest) {
   const url = req.nextUrl.searchParams.get("url");
   if (!url || url.length > 2048) {
@@ -82,52 +168,31 @@ export async function GET(req: NextRequest) {
       return emptyWebpResponse();
     }
 
-    const response = await fetchValidatedImage(parsed, AbortSignal.timeout(8000));
-    if (!response || !response.ok) {
-      return emptyWebpResponse();
-    }
-
-    const contentLength = Number(response.headers.get("content-length"));
-    if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_BYTES) {
-      return emptyWebpResponse();
-    }
-
-    const rawContentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-    const arrayBuffer = await response.arrayBuffer();
-    if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
-      return emptyWebpResponse();
-    }
-    const inputBuffer = Buffer.from(arrayBuffer);
-
-    const isAlreadyWebp =
-      rawContentType === "image/webp" || parsed.pathname.toLowerCase().endsWith(".webp");
-
-    if (isAlreadyWebp && !targetWidth && (!rawContentType || SAFE_IMAGE_MIME_TYPES.has(rawContentType))) {
-      return new NextResponse(inputBuffer, {
-        headers: buildImageHeaders("image/webp"),
+    const cacheKey = `${parsed.toString()}|${targetWidth ?? 0}|${targetQuality}`;
+    const hit = readCachedImage(cacheKey);
+    if (hit) {
+      return new NextResponse(new Uint8Array(hit.bytes), {
+        headers: buildImageHeaders(hit.contentType, "HIT"),
       });
     }
 
-    try {
-      const pipeline = targetWidth
-        ? sharp(inputBuffer).resize({ width: targetWidth, withoutEnlargement: true })
-        : sharp(inputBuffer);
-      const webpBuffer = await pipeline
-        .webp({ quality: targetQuality, alphaQuality: 95, effort: 4 })
-        .toBuffer();
-
-      return new NextResponse(new Uint8Array(webpBuffer), {
-        headers: buildImageHeaders("image/webp"),
+    let pending = inFlightImages.get(cacheKey);
+    if (!pending) {
+      pending = loadAndEncodeImage(parsed, targetWidth, targetQuality).finally(() => {
+        inFlightImages.delete(cacheKey);
       });
-    } catch {
-      // Never reflect raw HTML/SVG payloads back on our origin if sharp rejects input
-      if (!SAFE_IMAGE_MIME_TYPES.has(rawContentType)) {
-        return emptyWebpResponse();
-      }
-      return new NextResponse(inputBuffer, {
-        headers: buildImageHeaders(rawContentType),
-      });
+      inFlightImages.set(cacheKey, pending);
     }
+
+    const encoded = await pending;
+    if (!encoded) {
+      return emptyWebpResponse();
+    }
+
+    storeCachedImage(cacheKey, encoded);
+    return new NextResponse(new Uint8Array(encoded.bytes), {
+      headers: buildImageHeaders(encoded.contentType, "MISS"),
+    });
   } catch {
     return emptyWebpResponse();
   }

@@ -513,6 +513,13 @@
    3. Character Build Content / Bento Grid
    -------------------------------------------------------------------------- */
 
+/* Reserve clearance for the fixed left character dock (10px offset + 54px rail + 20px gap) */
+@media (min-width: 641px) {
+  .unified-showcase-root {
+    padding-left: clamp(0px, calc(1560px - 100vw), 52px);
+  }
+}
+
 .character-build-content {
   padding-bottom: 64px;
   content-visibility: auto;
