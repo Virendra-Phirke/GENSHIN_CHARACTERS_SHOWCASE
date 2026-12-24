@@ -54,9 +54,17 @@ export async function fetchCharacterLoreNotes(
         if (!res.ok) {
           return { avatarId: params.avatarId, constellations: [], weapon: null };
         }
-        const data = (await res.json()) as CharacterLoreNotes;
-        clientLoreCache.set(key, data);
-        return data;
+        const rawText = await res.text();
+        if (!rawText.trim()) {
+          return { avatarId: params.avatarId, constellations: [], weapon: null };
+        }
+        try {
+          const data = JSON.parse(rawText) as CharacterLoreNotes;
+          clientLoreCache.set(key, data);
+          return data;
+        } catch {
+          return { avatarId: params.avatarId, constellations: [], weapon: null };
+        }
       })
       .finally(() => {
         clientInFlight.delete(key);

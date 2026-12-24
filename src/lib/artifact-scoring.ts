@@ -1,5 +1,5 @@
 import type { BuildStat, ShowcaseArtifact, ShowcaseCharacter } from "@/lib/types";
-import { analyzeArtifactSets } from "@/lib/artifact-sets";
+import { analyzeArtifactSets } from "./artifact-sets.ts";
 
 type SubstatRollSpec = {
   max5Star: number;
@@ -110,6 +110,10 @@ export function scoreArtifact(artifact: ShowcaseArtifact): ArtifactScoreSummary 
   };
 }
 
+export function getArtifactTotalCV(artifacts: ShowcaseArtifact[]): number {
+  return Number(artifacts.reduce((sum, art) => sum + (art.critValue ?? 0), 0).toFixed(1));
+}
+
 export function getCharacterTotalRV(character: ShowcaseCharacter): number {
   return character.artifacts.reduce((sum, art) => sum + scoreArtifact(art).rvPercent, 0);
 }
@@ -138,8 +142,7 @@ export function computeArchiveOverview(characters: ShowcaseCharacter[]): Archive
       if (talent.isCrowned || talent.level >= 10) totalCrownedTalents += 1;
     }
 
-    const totalArtCv = char.artifacts.reduce((sum, a) => sum + (a.critValue ?? 0), 0);
-    const cvScore = Number((char.critValue ?? totalArtCv).toFixed(1));
+    const cvScore = getArtifactTotalCV(char.artifacts);
     if (cvScore > 0 && (!highestCvCharacter || cvScore > highestCvCharacter.value)) {
       highestCvCharacter = { name: char.name, value: cvScore, id: char.id };
     }

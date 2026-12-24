@@ -45,7 +45,7 @@ function WeaponPassiveNotes({
         <button
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
-          className="flex items-center gap-2 text-left min-w-0 cursor-pointer group"
+          className="flex items-center gap-2 text-left min-w-0 cursor-pointer group active:scale-[0.985] transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
           aria-expanded={expanded}
         >
           <BookOpen size={13} style={{ color: accentColor }} className="shrink-0" />
@@ -84,7 +84,7 @@ function WeaponPassiveNotes({
                   if (!expanded) setExpanded(true);
                 }}
                 title={equipped ? `R${rank} (Equipped)` : `Preview R${rank}`}
-                className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-colors cursor-pointer ${
+                className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-95 cursor-pointer ${
                   selected
                     ? "text-[#0b0f16]"
                     : equipped

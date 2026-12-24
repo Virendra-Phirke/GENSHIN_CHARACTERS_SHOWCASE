@@ -442,7 +442,7 @@ function CustomDropdownRow({ label, value, options, onChange }: CustomDropdownRo
   return (
     <div
       ref={containerRef}
-      className={`relative flex items-center justify-between h-[46px] px-4 rounded-xl transition-all duration-200 select-none ${isOpen
+      className={`relative flex items-center justify-between h-[46px] px-4 rounded-xl transition-[background-color,border-color] duration-150 select-none ${isOpen
           ? "z-50 bg-[#161824] border border-white/20 shadow-lg"
           : "z-0 bg-white/[0.035] hover:bg-white/[0.06] border border-white/[0.07] hover:border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
         }`}
@@ -534,12 +534,12 @@ function ScrubberRow({
           <span className="w-[1px] h-2 bg-white/40" />
         </div>
 
-        {/* Indicator cursor bar */}
-        <div className="absolute right-[72px] left-2 h-full flex items-center pointer-events-none">
+        {/* Indicator cursor bar (compositor-only transform, zero margin-left layout thrash) */}
+        <div className="absolute right-[72px] left-2 h-full flex items-center pointer-events-none overflow-hidden">
           <div
-            className="w-[2px] h-4 bg-[#7a8194] group-hover:bg-[#c8a96e] rounded-full transition-all duration-75 shadow-[0_0_6px_rgba(200,169,110,0.4)]"
+            className="w-full h-4 border-r-2 border-[#7a8194] group-hover:border-[#c8a96e] transition-[transform,border-color] duration-75"
             style={{
-              marginLeft: `calc(${percent}% - 1px)`,
+              transform: `translate3d(${percent - 100}%, 0, 0)`,
             }}
           />
         </div>
@@ -574,20 +574,21 @@ function ToggleRow({ label, checked, onChange }: ToggleRowProps) {
   return (
     <div
       onClick={() => onChange(!checked)}
-      className="flex items-center justify-between h-[46px] px-4 rounded-xl bg-white/[0.035] hover:bg-white/[0.06] border border-white/[0.07] hover:border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] cursor-pointer transition-colors duration-200 select-none"
+      className="flex items-center justify-between h-[46px] px-4 rounded-xl bg-white/[0.035] hover:bg-white/[0.06] border border-white/[0.07] hover:border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] cursor-pointer transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.985] select-none"
     >
       <span className="text-[13px] font-medium text-[#9399ab]">{label}</span>
       <div
-        className={`w-11 h-6 rounded-full relative transition-all duration-200 ease-in-out ${checked
+        className={`w-11 h-6 rounded-full relative transition-[background-color,border-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${checked
             ? "bg-gradient-to-r from-[#d4af37] to-[#e6ca65] shadow-[0_0_12px_rgba(212,175,55,0.35)]"
             : "bg-white/[0.08] border border-white/[0.08]"
           }`}
       >
         <span
-          className={`w-4 h-4 rounded-full absolute top-1 transition-all duration-200 ease-in-out ${checked
-              ? "left-6 bg-[#0c0e15] shadow-sm"
-              : "left-1 bg-[#616679]"
+          className={`w-4 h-4 rounded-full absolute top-1 left-1 transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${checked
+              ? "bg-[#0c0e15] shadow-sm"
+              : "bg-[#616679]"
             }`}
+          style={{ transform: checked ? "translateX(20px)" : "translateX(0px)" }}
         />
       </div>
     </div>

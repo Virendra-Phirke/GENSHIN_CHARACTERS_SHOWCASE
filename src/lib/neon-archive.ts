@@ -10,6 +10,7 @@ import {
 import {
   computeCharacterBuildHash,
   sanitizeCharacterPreservingExisting,
+  sortShowcaseCharacters,
 } from "@/lib/build-hash";
 import type { PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
 
@@ -41,17 +42,9 @@ function buildShowcasePayload(
   profile: ShowcaseProfileRow | undefined,
   rows: ShowcaseCharacterRow[],
 ): PlayerShowcase {
-  const sorted = [...rows].sort((a, b) => {
-    if (a.inCurrentShowcase !== b.inCurrentShowcase) return a.inCurrentShowcase ? -1 : 1;
-    if (a.inCurrentShowcase && b.inCurrentShowcase) {
-      const slotA = a.showcaseSlotOrder ?? Number.MAX_SAFE_INTEGER;
-      const slotB = b.showcaseSlotOrder ?? Number.MAX_SAFE_INTEGER;
-      if (slotA !== slotB) return slotA - slotB;
-    }
-    const timeCmp = (b.updatedAt || "").localeCompare(a.updatedAt || "");
-    if (timeCmp !== 0) return timeCmp;
-    return a.characterId - b.characterId;
-  });
+  const sorted = sortShowcaseCharacters(
+    rows.map((row) => ({ ...row, id: row.characterId })),
+  );
 
   const characters = sorted.map(rowToShowcaseCharacter);
   const liveIds = sorted.filter((r) => r.inCurrentShowcase).map((r) => r.characterId);
@@ -119,6 +112,7 @@ export async function mergeShowcaseIntoNeon(liveShowcase: PlayerShowcase): Promi
   );
 
   const liveIds: number[] = [];
+  const unchangedLiveIds: number[] = [];
 
   for (let slotIndex = 0; slotIndex < liveShowcase.characters.length; slotIndex += 1) {
     const rawChar = liveShowcase.characters[slotIndex];
@@ -155,6 +149,14 @@ export async function mergeShowcaseIntoNeon(liveShowcase: PlayerShowcase): Promi
         });
     } else {
       const changed = existing.buildHash !== incomingHash;
+      const metaChanged =
+        !existing.inCurrentShowcase || existing.showcaseSlotOrder !== slotIndex;
+
+      if (!changed && !metaChanged) {
+        unchangedLiveIds.push(existing.characterId);
+        continue;
+      }
+
       const canSnapshotExisting = !existing.data.name.startsWith("Character #");
       if (changed && canSnapshotExisting) {
         const charSnaps = await db
@@ -209,6 +211,19 @@ export async function mergeShowcaseIntoNeon(liveShowcase: PlayerShowcase): Promi
           ),
         );
     }
+  }
+
+  // Batch timestamp refresh for unchanged live characters in one single query
+  if (unchangedLiveIds.length > 0) {
+    await db
+      .update(showcaseCharacters)
+      .set({ lastSeenInEnkaAt: now })
+      .where(
+        and(
+          eq(showcaseCharacters.uid, uid),
+          inArray(showcaseCharacters.characterId, unchangedLiveIds),
+        ),
+      );
   }
 
   // Mark characters no longer in Enka's live 12 as archived (never delete them)

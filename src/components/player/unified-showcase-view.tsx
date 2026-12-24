@@ -17,12 +17,12 @@ import {
   Zap,
 } from "lucide-react";
 import type { PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
-import { SHOWCASE_UID } from "@/lib/constants";
+import { DEFAULT_ELEMENT_THEME, ELEMENT_THEMES, SHOWCASE_UID } from "@/lib/constants";
 import { exportArchiveJson, importArchiveJson } from "@/lib/showcase-db";
 import { loadShowcaseWithArchive } from "@/lib/showcase-sync";
 import { useFxMode } from "@/lib/fx-mode";
 import { analyzeArtifactSets, getArtifactKey } from "@/lib/artifact-sets";
-import { computeArchiveOverview, getCharacterTotalRV, scoreSubstatRoll } from "@/lib/artifact-scoring";
+import { computeArchiveOverview, getArtifactTotalCV, getCharacterTotalRV, scoreSubstatRoll } from "@/lib/artifact-scoring";
 import { type CharacterLoreNotes, fetchCharacterLoreNotes } from "@/lib/genshin-notes";
 import CelestialBackground from "@/components/ui/celestial-background";
 import GenshinLoader from "@/components/ui/genshin-loader";
@@ -129,19 +129,6 @@ function CountUpStat({
 interface UnifiedShowcaseViewProps {
   initialCharacterId?: number;
 }
-
-const ELEMENT_DATA: Record<
-  string,
-  { accent: string; wash: string; glow: string; name: string }
-> = {
-  Cryo: { accent: "#9ed8e9", wash: "rgba(158,216,233,.12)", glow: "rgba(158,216,233,.38)", name: "Cryo" },
-  Hydro: { accent: "#78bce9", wash: "rgba(120,188,233,.12)", glow: "rgba(120,188,233,.38)", name: "Hydro" },
-  Pyro: { accent: "#ef866d", wash: "rgba(239,134,109,.12)", glow: "rgba(239,134,109,.38)", name: "Pyro" },
-  Electro: { accent: "#b99be9", wash: "rgba(185,155,233,.12)", glow: "rgba(185,155,233,.38)", name: "Electro" },
-  Anemo: { accent: "#82d0b4", wash: "rgba(130,208,180,.12)", glow: "rgba(130,208,180,.38)", name: "Anemo" },
-  Geo: { accent: "#e5bc75", wash: "rgba(229,188,117,.12)", glow: "rgba(229,188,117,.38)", name: "Geo" },
-  Dendro: { accent: "#a8c878", wash: "rgba(168,200,120,.12)", glow: "rgba(168,200,120,.38)", name: "Dendro" },
-};
 
 const CHARACTER_LORE_QUOTES: Record<number, string> = {
   10000114: "In the dark depths of the abyss, time is merely a ripple in the stillness.",
@@ -360,7 +347,7 @@ export default function UnifiedShowcaseView({
     if (!charactersList) return [];
     return charactersList.map((char) => {
       const isActive = char.id === activeCharacterId;
-      const accent = (char.element && ELEMENT_DATA[char.element]?.accent) || "#c8a96e";
+      const accent = (char.element && ELEMENT_THEMES[char.element]?.accent) || DEFAULT_ELEMENT_THEME.accent;
 
       return {
         id: char.id,
@@ -489,14 +476,7 @@ export default function UnifiedShowcaseView({
   );
 
   const elementTheme = useMemo(() => {
-    return (
-      ELEMENT_DATA[activeCharacter?.element || ""] ?? {
-        accent: "#c8a96e",
-        wash: "rgba(200,169,110,.12)",
-        glow: "rgba(200,169,110,.35)",
-        name: "Genshin",
-      }
-    );
+    return ELEMENT_THEMES[activeCharacter?.element || ""] ?? DEFAULT_ELEMENT_THEME;
   }, [activeCharacter?.element]);
 
   const activeArtifacts = activeCharacter?.artifacts;
@@ -510,10 +490,7 @@ export default function UnifiedShowcaseView({
   const activeSetBonuses = artifactSetAnalysis.sets;
 
   const totalArtifactCV = useMemo(() => {
-    if (!activeArtifacts) return "0.0";
-    return activeArtifacts
-      .reduce((sum, art) => sum + (art.critValue ?? 0), 0)
-      .toFixed(1);
+    return getArtifactTotalCV(activeArtifacts ?? []).toFixed(1);
   }, [activeArtifacts]);
 
   const totalCharacterRV = useMemo(() => {
@@ -776,7 +753,7 @@ export default function UnifiedShowcaseView({
             type="button"
             onClick={handleManualSync}
             disabled={isSyncing}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[11px] font-medium text-[#d8dde6] transition-colors cursor-pointer disabled:opacity-60"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[11px] font-medium text-[#d8dde6] transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer disabled:opacity-60"
             title="Sync latest characters from Enka.Network into IndexedDB archive"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-[#c8a96e] ${isSyncing ? "animate-spin" : ""}`} />
@@ -786,7 +763,7 @@ export default function UnifiedShowcaseView({
           <button
             type="button"
             onClick={handleExportArchive}
-            className="hidden sm:flex items-center justify-center p-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[#b0b7c6] hover:text-white transition-colors cursor-pointer"
+            className="hidden sm:flex items-center justify-center p-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[#b0b7c6] hover:text-white transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.95] cursor-pointer"
             title="Export IndexedDB character archive (.json)"
             aria-label="Export character archive backup"
           >
@@ -796,7 +773,7 @@ export default function UnifiedShowcaseView({
           <button
             type="button"
             onClick={() => importInputRef.current?.click()}
-            className="hidden sm:flex items-center justify-center p-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[#b0b7c6] hover:text-white transition-colors cursor-pointer"
+            className="hidden sm:flex items-center justify-center p-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[#b0b7c6] hover:text-white transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.95] cursor-pointer"
             title="Import character archive backup (.json)"
             aria-label="Import character archive backup"
           >
@@ -813,7 +790,7 @@ export default function UnifiedShowcaseView({
           <button
             type="button"
             onClick={cycleFxMode}
-            className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[10px] font-mono uppercase tracking-wider text-[#c8d0de] transition-colors cursor-pointer"
+            className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[10px] font-mono uppercase tracking-wider text-[#c8d0de] transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer"
             title="Cycle visual effects mode (Full / Lite / Off)"
           >
             FX: {fxMode}
@@ -822,7 +799,7 @@ export default function UnifiedShowcaseView({
           <button
             type="button"
             onClick={() => setHistoryModalOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[11px] font-medium text-[#d8dde6] transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[11px] font-medium text-[#d8dde6] transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer"
             title="View IndexedDB build history snapshots & stat diff"
           >
             <History className="w-3.5 h-3.5 text-[#c8a96e]" />
@@ -833,7 +810,7 @@ export default function UnifiedShowcaseView({
           <button
             type="button"
             onClick={() => setShareModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#c8a96e]/20 to-amber-500/10 hover:from-[#c8a96e]/30 hover:to-amber-500/20 border border-[#c8a96e]/40 text-xs font-semibold text-[#f2e2be] transition-all duration-200 shadow-[0_0_15px_rgba(200,169,110,0.15)] hover:shadow-[0_0_20px_rgba(200,169,110,0.35)] cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#c8a96e]/20 to-amber-500/10 hover:from-[#c8a96e]/30 hover:to-amber-500/20 border border-[#c8a96e]/40 text-xs font-semibold text-[#f2e2be] transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer"
             title="Open 4K Showcase Card Studio"
           >
             <Camera className="w-3.5 h-3.5 text-[#c8a96e]" />
@@ -984,7 +961,7 @@ export default function UnifiedShowcaseView({
               {/* Identity Chips */}
               <div className="character-identity-chips">
                 <span
-                  className="element-chip !py-1 !px-2 flex items-center justify-center transition-all hover:scale-105"
+                  className="element-chip !py-1 !px-2 flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:scale-105"
                   title={`${activeCharacter.element || "Adventurer"} Element`}
                   style={{
                     borderColor: elementTheme.accent,
@@ -1125,7 +1102,7 @@ export default function UnifiedShowcaseView({
                       <button
                         type="button"
                         onClick={() => setIsResonanceActive(false)}
-                        className={`px-2 py-0.5 rounded-md font-medium transition-all ${!isResonanceActive
+                        className={`px-2 py-0.5 rounded-md font-medium transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] cursor-pointer ${!isResonanceActive
                           ? "bg-white/15 text-white shadow-sm"
                           : "text-[#828e9f] hover:text-white"
                           }`}
@@ -1135,7 +1112,7 @@ export default function UnifiedShowcaseView({
                       <button
                         type="button"
                         onClick={() => setIsResonanceActive(true)}
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md font-bold transition-all ${isResonanceActive
+                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md font-bold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] cursor-pointer ${isResonanceActive
                           ? "bg-gradient-to-r from-[#d4af37] to-[#e6ca65] text-[#0d1017] shadow-[0_0_10px_rgba(212,175,55,0.4)]"
                           : "text-[#828e9f] hover:text-[#c8a96e]"
                           }`}
@@ -1294,7 +1271,7 @@ export default function UnifiedShowcaseView({
                       const isHovered = hoveredSetBonus === bonus.setName;
                       return (
                         <span
-                          className={`set-bonus-chip cursor-pointer transition-all duration-200 ${isHovered
+                          className={`set-bonus-chip cursor-pointer transition-[transform,border-color,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${isHovered
                             ? "scale-105"
                             : "hover:bg-white/10"
                             }`}
@@ -1369,7 +1346,7 @@ export default function UnifiedShowcaseView({
                         key={`${artifact.slot}-${index}`}
                         onMouseEnter={() => setHoveredSetBonus(artifact.setName || artifact.slot)}
                         onMouseLeave={() => setHoveredSetBonus(null)}
-                        className="transition-all duration-200 rounded-xl overflow-hidden"
+                        className="transition-[opacity,border-color,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] rounded-xl overflow-hidden"
                         style={{
                           border: isSetResonant
                             ? `1px solid ${elementTheme.accent}`

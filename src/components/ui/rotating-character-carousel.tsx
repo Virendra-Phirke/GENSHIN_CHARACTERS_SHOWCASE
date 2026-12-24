@@ -8,6 +8,7 @@ import CarouselCustomizer, {
   DEFAULT_CAROUSEL_CONFIG,
 } from "./carousel-customizer";
 import type { ShowcaseCharacter } from "@/lib/types";
+import { DEFAULT_ELEMENT_THEME, ELEMENT_THEMES } from "@/lib/constants";
 
 interface RotatingCharacterCarouselProps {
   characters: ShowcaseCharacter[];
@@ -16,16 +17,6 @@ interface RotatingCharacterCarouselProps {
 }
 
 const STORAGE_KEY = "genshin_carousel_custom_config_v7";
-
-const ELEMENT_COLORS: Record<string, { accent: string; bg: string; glow: string }> = {
-  Cryo: { accent: "#9ed8e9", bg: "rgba(158,216,233,.12)", glow: "rgba(158,216,233,.38)" },
-  Hydro: { accent: "#78bce9", bg: "rgba(120,188,233,.12)", glow: "rgba(120,188,233,.38)" },
-  Pyro: { accent: "#ef866d", bg: "rgba(239,134,109,.12)", glow: "rgba(239,134,109,.38)" },
-  Electro: { accent: "#b99be9", bg: "rgba(185,155,233,.12)", glow: "rgba(185,155,233,.38)" },
-  Anemo: { accent: "#82d0b4", bg: "rgba(130,208,180,.12)", glow: "rgba(130,208,180,.38)" },
-  Geo: { accent: "#e5bc75", bg: "rgba(229,188,117,.12)", glow: "rgba(229,188,117,.38)" },
-  Dendro: { accent: "#a8c878", bg: "rgba(168,200,120,.12)", glow: "rgba(168,200,120,.38)" },
-};
 
 type RosterFilter = "all" | "live" | "archived";
 
@@ -123,11 +114,8 @@ export default function RotatingCharacterCarousel({
     characters.find((c) => c.id === activeCharacterId) ||
     filteredCharacters[0] ||
     characters[0];
-  const activeElement = ELEMENT_COLORS[activeChar?.element || ""] ?? {
-    accent: "#c8a96e",
-    bg: "rgba(200,169,110,.12)",
-    glow: "rgba(200,169,110,.35)",
-  };
+  const theme = ELEMENT_THEMES[activeChar?.element || ""] ?? DEFAULT_ELEMENT_THEME;
+  const activeElement = { accent: theme.accent, bg: theme.wash, glow: theme.glow };
 
   // Prepare items for CircularCarousel from react-bits
   const items = useMemo(() => {
@@ -207,18 +195,18 @@ export default function RotatingCharacterCarousel({
           <button
             type="button"
             onClick={() => setShowCustomizer((prev) => !prev)}
-            className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-medium transition-[background-color,border-color,color,box-shadow] duration-200 shadow-sm ${
+            className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-medium transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] shadow-sm cursor-pointer ${
               showCustomizer
-                ? "bg-[#c8a96e]/20 border-[#c8a96e] text-[#f2e2be] shadow-[0_0_16px_rgba(200,169,110,0.3)] ring-1 ring-[#c8a96e]/40"
+                ? "bg-[#c8a96e]/20 border-[#c8a96e] text-[#f2e2be] ring-1 ring-[#c8a96e]/40"
                 : "bg-[#111722]/85 border-white/[0.08] text-[#b0b7c6] hover:text-white hover:border-white/20 hover:bg-[#171f2e]"
             }`}
             title="Modify 3D Circular Carousel settings"
           >
-            <Sliders className="w-3.5 h-3.5 text-[#c8a96e] transition-transform duration-300 group-hover:rotate-90" />
+            <Sliders className="w-3.5 h-3.5 text-[#c8a96e] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:rotate-90" />
             <span>Customize</span>
             <span
-              className={`w-1.5 h-1.5 rounded-full transition-colors ${
-                showCustomizer ? "bg-[#c8a96e] animate-pulse" : "bg-[#717688]"
+              className={`w-1.5 h-1.5 rounded-full transition-colors duration-150 ${
+                showCustomizer ? "bg-[#c8a96e]" : "bg-[#717688]"
               }`}
             />
           </button>

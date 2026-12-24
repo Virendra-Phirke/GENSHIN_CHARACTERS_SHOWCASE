@@ -65,8 +65,8 @@ function CritRatioGauge({
           </div>
           <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#d4b374] to-[#f4e2b8] transition-all duration-700 ease-out"
-              style={{ width: `${crPercent}%` }}
+              className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#d4b374] to-[#f4e2b8] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+              style={{ transform: `scaleX(${crPercent / 100})` }}
             />
           </div>
         </div>
@@ -78,8 +78,8 @@ function CritRatioGauge({
           </div>
           <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#7bbfe8] to-[#9ed8e9] transition-all duration-700 ease-out"
-              style={{ width: `${cdPercent}%` }}
+              className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#7bbfe8] to-[#9ed8e9] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+              style={{ transform: `scaleX(${cdPercent / 100})` }}
             />
           </div>
         </div>
@@ -88,7 +88,7 @@ function CritRatioGauge({
       <div className="mt-3 flex items-center justify-between text-[9px] text-[#788496]">
         <span>Standard Golden Benchmark: 1 : 2.0</span>
         <span className="font-mono text-[#c8a96e] font-semibold">
-          <NumberTicker value={cv} decimalPlaces={1} /> Total CV
+          <NumberTicker value={cv} decimalPlaces={1} /> Sheet CV
         </span>
       </div>
     </div>

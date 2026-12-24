@@ -44,7 +44,28 @@ export async function loadShowcaseWithArchive(
       cache: "no-store",
       signal,
     });
-    const data = await response.json();
+    const rawText = await response.text();
+    let data: unknown = null;
+    if (rawText.trim()) {
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = null;
+      }
+    }
+
+    if (!data || typeof data !== "object") {
+      if (cached) {
+        return {
+          showcase: cached,
+          source: "cache",
+          added: 0,
+          updated: 0,
+          warning: "Live sync returned an empty or invalid response; showing archived builds.",
+        };
+      }
+      throw new Error("Showcase service returned an empty or invalid response. Please try again.");
+    }
 
     if (!response.ok) {
       const failure = data as PlayerApiError;

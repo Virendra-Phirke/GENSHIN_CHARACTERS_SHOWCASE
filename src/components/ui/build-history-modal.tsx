@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ArrowRight, History, Swords, X } from "lucide-react";
 import type { ShowcaseCharacter } from "@/lib/types";
 import { type BuildSnapshotRecord, readCharacterSnapshots } from "@/lib/showcase-db";
-import { getCharacterTotalRV, scoreArtifact } from "@/lib/artifact-scoring";
+import { getArtifactTotalCV, getCharacterTotalRV, scoreArtifact } from "@/lib/artifact-scoring";
 
 interface BuildHistoryModalProps {
   uid: string;
@@ -67,7 +67,9 @@ export default function BuildHistoryModal({
         })
           .then(async (res) => {
             if (!res.ok) return [] as BuildSnapshotRecord[];
-            const data = (await res.json()) as { snapshots?: BuildSnapshotRecord[] };
+            const rawText = await res.text();
+            if (!rawText.trim()) return [] as BuildSnapshotRecord[];
+            const data = JSON.parse(rawText) as { snapshots?: BuildSnapshotRecord[] };
             return Array.isArray(data.snapshots) ? data.snapshots : [];
           })
           .catch(() => [] as BuildSnapshotRecord[]),
@@ -121,20 +123,8 @@ export default function BuildHistoryModal({
 
   if (!isOpen || typeof document === "undefined") return null;
 
-  const currentCV = Number(
-    (
-      character.critValue ??
-      character.artifacts.reduce((sum, a) => sum + (a.critValue ?? 0), 0)
-    ).toFixed(1),
-  );
-  const prevCV = selectedSnap
-    ? Number(
-        (
-          selectedSnap.character.critValue ??
-          selectedSnap.character.artifacts.reduce((sum, a) => sum + (a.critValue ?? 0), 0)
-        ).toFixed(1),
-      )
-    : 0;
+  const currentCV = getArtifactTotalCV(character.artifacts);
+  const prevCV = selectedSnap ? getArtifactTotalCV(selectedSnap.character.artifacts) : 0;
 
   return createPortal(
     <div
@@ -225,7 +215,7 @@ export default function BuildHistoryModal({
               {/* Overview Banner */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3.5 rounded-xl border border-white/10 bg-[#121826]">
-                  <span className="text-[9px] font-mono uppercase text-[#8c97a7]">CRIT VALUE DELTA</span>
+                  <span className="text-[9px] font-mono uppercase text-[#8c97a7]">ARTIFACT CV DELTA</span>
                   <div className="mt-1 flex items-baseline gap-2 font-mono">
                     <span className="text-xs text-[#9aa5b5]">{prevCV} CV</span>
                     <ArrowRight className="w-3 h-3 text-[#64748b]" />

@@ -117,8 +117,8 @@ function ConstellationStarMap({
           <button
             type="button"
             key={c.index}
-            className={`constellation-star-node absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer z-10 transition-transform duration-200 hover:scale-120 bg-transparent border-0 p-0 ${
-              isSelected ? "scale-115" : ""
+            className={`constellation-star-node absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer z-10 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:scale-110 active:scale-95 bg-transparent border-0 p-0 ${
+              isSelected ? "scale-110" : ""
             }`}
             style={{
               left: `${coord.x}%`,
@@ -132,7 +132,7 @@ function ConstellationStarMap({
           >
             {/* Circular Glass Star Frame (opaque dark backing, zero nested backdrop-blur) */}
             <div
-              className={`relative w-9 h-9 sm:w-11 sm:h-11 rounded-full border grid place-items-center transition-[transform,border-color,box-shadow,opacity] duration-200 ${
+              className={`relative w-9 h-9 sm:w-11 sm:h-11 rounded-full border grid place-items-center transition-[transform,border-color,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                 c.unlocked
                   ? "border-current bg-[#121927] shadow-lg"
                   : isSelected
@@ -228,7 +228,7 @@ function ConstellationStarMap({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setSelectedIndex(idx)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-colors cursor-pointer ${
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-95 cursor-pointer ${
                     selected
                       ? "text-[#0b0f16]"
                       : c.unlocked

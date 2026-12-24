@@ -2,9 +2,8 @@ import type { PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
 import {
   computeCharacterBuildHash,
   sanitizeCharacterPreservingExisting,
+  sortShowcaseCharacters,
 } from "@/lib/build-hash";
-
-export { computeCharacterBuildHash };
 
 const DB_NAME = "astra_showcase_db";
 const DB_VERSION = 2;
@@ -68,21 +67,7 @@ function makeStorageKey(uid: string, characterId: number): string {
 }
 
 function sortStoredCharacters(characters: StoredShowcaseCharacter[]): StoredShowcaseCharacter[] {
-  return [...characters].sort((a, b) => {
-    const aLive = Boolean(a.inCurrentShowcase);
-    const bLive = Boolean(b.inCurrentShowcase);
-    if (aLive !== bLive) return aLive ? -1 : 1;
-
-    if (aLive && bLive) {
-      const slotA = a.showcaseSlotOrder ?? Number.MAX_SAFE_INTEGER;
-      const slotB = b.showcaseSlotOrder ?? Number.MAX_SAFE_INTEGER;
-      if (slotA !== slotB) return slotA - slotB;
-    }
-
-    const timeCompare = (b.updatedAt || "").localeCompare(a.updatedAt || "");
-    if (timeCompare !== 0) return timeCompare;
-    return a.id - b.id;
-  });
+  return sortShowcaseCharacters(characters);
 }
 
 function toPublicShowcase(

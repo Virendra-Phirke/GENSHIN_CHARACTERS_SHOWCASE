@@ -5,6 +5,7 @@ import React, { useRef, useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Maximize2, X } from "lucide-react";
 import type { ShowcaseCharacter } from "@/lib/types";
+import { DEFAULT_ELEMENT_THEME, ELEMENT_THEMES } from "@/lib/constants";
 
 interface ParallaxHeroArtProps {
   character: ShowcaseCharacter;
@@ -16,16 +17,6 @@ interface ParallaxHeroArtProps {
 }
 
 const BURST_POOL_COUNT = 24;
-
-const ELEMENT_PARTICLE_COLORS: Record<string, string[]> = {
-  Cryo: ["#c5ecf8", "#9ed8e9", "#e2f6fd", "#72b9d2"],
-  Hydro: ["#78bce9", "#3b82f6", "#a5d8ff", "#60a5fa"],
-  Pyro: ["#ef866d", "#f97316", "#fca5a5", "#ffedd5"],
-  Electro: ["#b99be9", "#a855f7", "#e9d5ff", "#c084fc"],
-  Anemo: ["#82d0b4", "#34d399", "#a7f3d0", "#6ee7b7"],
-  Geo: ["#e5bc75", "#f59e0b", "#fde68a", "#d97706"],
-  Dendro: ["#a8c878", "#84cc16", "#d9f99d", "#4ade80"],
-};
 
 function ParallaxHeroArt({
   character,
@@ -51,10 +42,10 @@ function ParallaxHeroArt({
   // FEATURE 2: GPU-Composited Elemental Burst on Character Switch (Zero React Re-renders)
   // ---------------------------------------------------------------------------
   const triggerBurst = useCallback(() => {
-    const palette = ELEMENT_PARTICLE_COLORS[character.element || ""] ?? [
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const palette = ELEMENT_THEMES[character.element || ""]?.particles ?? [
       elementAccent,
-      "#ffffff",
-      "#f2e2be",
+      ...DEFAULT_ELEMENT_THEME.particles.slice(1),
     ];
 
     burstNodeRefs.current.forEach((node, i) => {

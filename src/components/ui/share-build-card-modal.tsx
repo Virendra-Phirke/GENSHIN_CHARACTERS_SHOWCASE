@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import type { ShowcaseCharacter, PlayerShowcase, ShowcaseArtifact } from "@/lib/types";
 import { analyzeArtifactSets } from "@/lib/artifact-sets";
-import { getCharacterTotalRV, scoreArtifact } from "@/lib/artifact-scoring";
+import { getArtifactTotalCV, getCharacterTotalRV, scoreArtifact } from "@/lib/artifact-scoring";
 
 interface ShareBuildCardModalProps {
   character: ShowcaseCharacter;
@@ -216,6 +216,7 @@ export default function ShareBuildCardModal({
   const [copied, setCopied] = useState(false);
   const [copiedImage, setCopiedImage] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // Lock body scroll
   useEffect(() => {
@@ -246,6 +247,7 @@ export default function ShareBuildCardModal({
   const weaponIcon = toProxyUrl(character.weapon?.icon || character.weapon?.iconFallback);
   const setSummary = analyzeArtifactSets(character.artifacts);
   const totalRV = getCharacterTotalRV(character);
+  const artifactCV = getArtifactTotalCV(character.artifacts);
   const buildStampText =
     character.inCurrentShowcase === false
       ? `ARCHIVED ${character.updatedAt ? character.updatedAt.slice(0, 10) : ""}`.trim()
@@ -268,79 +270,58 @@ export default function ShareBuildCardModal({
       await navigator.clipboard.writeText(
         `✦ ${character.name} Build Showcase (UID: ${profile.uid})\n` +
         `⚔ Weapon: ${character.weapon?.name ?? "Weapon"} R${character.weapon?.refinement ?? 1} (Lv. ${character.weapon?.level ?? 90})\n` +
-        `★ CRIT Ratio: ${getStat("CRIT Rate")} / ${getStat("CRIT DMG")} (${character.critValue ?? 0} CV)\n` +
+        `★ CRIT Ratio: ${getStat("CRIT Rate")} / ${getStat("CRIT DMG")} (${artifactCV} Artifact CV)\n` +
         `❤ HP: ${getStat("HP")} · ⚔ ATK: ${getStat("ATK")} · ⟳ ER: ${getStat("Energy Recharge")}\n` +
-        `🏺 Artifacts: ${character.artifacts[0]?.setName ?? "4pc Set"}\n` +
+        `🏺 Artifacts: ${setSummary.headline || "No Set Bonus"}\n` +
         `Generated via Astra Archive Studio`
       );
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // clipboard fallback
+      setExportError("Could not copy summary to clipboard.");
     }
   };
 
   const renderPosterCanvas = async (scaleOverride?: number): Promise<HTMLCanvasElement> => {
     if (!cardRef.current) throw new Error("Card preview unavailable");
-    const origError = console.error;
-    const origWarn = console.warn;
-    const isOklch = (args: unknown[]) =>
-      args.some(
-        (a) =>
-          (typeof a === "string" && (a.includes("oklch") || a.includes("unsupported color function"))) ||
-          (a instanceof Error && a.message.includes("oklch"))
-      );
-    console.error = (...args: unknown[]) => {
-      if (isOklch(args)) return;
-      origError.apply(console, args);
-    };
-    console.warn = (...args: unknown[]) => {
-      if (isOklch(args)) return;
-      origWarn.apply(console, args);
-    };
+    const html2canvas = (await import("html2canvas")).default;
+    return await html2canvas(cardRef.current, {
+      scale: scaleOverride ?? quality,
+      useCORS: true,
+      allowTaint: false,
+      backgroundColor: null,
+      logging: false,
+      imageTimeout: 15000,
+      scrollX: 0,
+      scrollY: 0,
+      windowWidth: cardRef.current.offsetWidth,
+      windowHeight: cardRef.current.offsetHeight,
+      onclone: (clonedDoc: Document) => {
+        try {
+          const styleEls = clonedDoc.querySelectorAll("style");
+          styleEls.forEach((s) => {
+            if (s.textContent && s.textContent.includes("oklch")) {
+              s.textContent = s.textContent.replace(/oklch\([^)]+\)/g, "#ffffff");
+            }
+          });
+        } catch {
+          // ignore
+        }
 
-    try {
-      const html2canvas = (await import("html2canvas")).default;
-      return await html2canvas(cardRef.current, {
-        scale: scaleOverride ?? quality,
-        useCORS: true,
-        allowTaint: false,
-        backgroundColor: null,
-        logging: false,
-        imageTimeout: 15000,
-        scrollX: 0,
-        scrollY: 0,
-        windowWidth: cardRef.current.offsetWidth,
-        windowHeight: cardRef.current.offsetHeight,
-        onclone: (clonedDoc: Document) => {
-          try {
-            const styleEls = clonedDoc.querySelectorAll("style");
-            styleEls.forEach((s) => {
-              if (s.textContent && s.textContent.includes("oklch")) {
-                s.textContent = s.textContent.replace(/oklch\([^)]+\)/g, "#ffffff");
-              }
-            });
-          } catch {
-            // ignore
-          }
-
-          const exportCard = clonedDoc.querySelector("[data-card-export-root]") as HTMLElement | null;
-          if (exportCard) {
-            exportCard.style.transform = "none";
-            exportCard.style.position = "static";
-            exportCard.style.margin = "0";
-          }
-        },
-      } as Parameters<typeof html2canvas>[1]);
-    } finally {
-      console.error = origError;
-      console.warn = origWarn;
-    }
+        const exportCard = clonedDoc.querySelector("[data-card-export-root]") as HTMLElement | null;
+        if (exportCard) {
+          exportCard.style.transform = "none";
+          exportCard.style.position = "static";
+          exportCard.style.margin = "0";
+        }
+      },
+    } as Parameters<typeof html2canvas>[1]);
   };
 
   const handleCopyImage = async () => {
     if (!cardRef.current || downloading) return;
     setDownloading(true);
+    setExportError(null);
     try {
       const canvas = await renderPosterCanvas(2);
       const blob = await new Promise<Blob | null>((resolve) =>
@@ -354,7 +335,7 @@ export default function ShareBuildCardModal({
         await handleCopySummary();
       }
     } catch {
-      await handleCopySummary();
+      setExportError("Could not copy poster image. Try downloading instead.");
     } finally {
       setDownloading(false);
     }
@@ -363,6 +344,7 @@ export default function ShareBuildCardModal({
   const handleDownload = async () => {
     if (!cardRef.current) return;
     setDownloading(true);
+    setExportError(null);
 
     try {
       const canvas = await renderPosterCanvas();
@@ -374,7 +356,7 @@ export default function ShareBuildCardModal({
         a.download = filename;
         document.body.appendChild(a);
         a.click();
-        document.body.removeChild(a);
+        a.remove();
         setDownloading(false);
       };
 
@@ -391,29 +373,8 @@ export default function ShareBuildCardModal({
       } else {
         triggerDownload(canvas.toDataURL("image/webp", 0.95));
       }
-    } catch (err) {
-      console.error("Poster download error:", err);
-      // Fallback
-      try {
-        const html2canvas = (await import("html2canvas")).default;
-        const canvas = await html2canvas(cardRef.current, {
-          scale: 2,
-          useCORS: false,
-          allowTaint: true,
-          backgroundColor: "#07090e",
-          scrollX: 0,
-          scrollY: 0,
-        } as Parameters<typeof html2canvas>[1]);
-        const dataUrl = canvas.toDataURL("image/webp", 0.95);
-        const a = document.createElement("a");
-        a.href = dataUrl;
-        a.download = `build_poster_UID${profile.uid}.webp`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      } catch (fallbackErr) {
-        console.error("Fallback download error:", fallbackErr);
-      }
+    } catch {
+      setExportError("Poster export failed. Try switching to 2K HD or reloading images.");
       setDownloading(false);
     }
   };
@@ -463,7 +424,7 @@ export default function ShareBuildCardModal({
                   key={key}
                   type="button"
                   onClick={() => setThemeKey(key)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer ${
                     isActive
                       ? "text-white shadow-md font-semibold"
                       : "text-[#8a96a7] hover:text-white"
@@ -490,7 +451,7 @@ export default function ShareBuildCardModal({
               <button
                 type="button"
                 onClick={() => setLayout("landscape")}
-                className={`flex items-center gap-1 px-2 py-1 rounded-md transition-all cursor-pointer ${
+                className={`flex items-center gap-1 px-2 py-1 rounded-md transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer ${
                   layout === "landscape" ? "bg-white/15 text-white font-medium" : "text-[#8692a3] hover:text-white"
                 }`}
                 title="Desktop Landscape 16:9 Banner"
@@ -501,7 +462,7 @@ export default function ShareBuildCardModal({
               <button
                 type="button"
                 onClick={() => setLayout("portrait")}
-                className={`flex items-center gap-1 px-2 py-1 rounded-md transition-all cursor-pointer ${
+                className={`flex items-center gap-1 px-2 py-1 rounded-md transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer ${
                   layout === "portrait" ? "bg-white/15 text-white font-medium" : "text-[#8692a3] hover:text-white"
                 }`}
                 title="Mobile Story 9:16 Card"
@@ -516,7 +477,7 @@ export default function ShareBuildCardModal({
               <button
                 type="button"
                 onClick={() => setQuality(2)}
-                className={`px-2 py-1 rounded-md transition-all cursor-pointer ${
+                className={`px-2 py-1 rounded-md transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer ${
                   quality === 2 ? "bg-white/15 text-white font-bold" : "text-[#8692a3] hover:text-white"
                 }`}
                 title="Full HD (2x scale)"
@@ -526,7 +487,7 @@ export default function ShareBuildCardModal({
               <button
                 type="button"
                 onClick={() => setQuality(3)}
-                className={`px-2 py-1 rounded-md transition-all cursor-pointer ${
+                className={`px-2 py-1 rounded-md transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer ${
                   quality === 3 ? "bg-[#c8a96e]/25 text-[#f2e2be] font-bold border border-[#c8a96e]/40" : "text-[#8692a3] hover:text-white"
                 }`}
                 title="Ultra-HD 4K (3x scale)"
@@ -555,7 +516,7 @@ export default function ShareBuildCardModal({
           <div
             ref={cardRef}
             data-card-export-root="true"
-            className={`relative rounded-2xl shadow-2xl overflow-hidden transition-all duration-300 shrink-0 ${
+            className={`relative rounded-2xl shadow-2xl overflow-hidden transition-opacity duration-200 shrink-0 ${
               layout === "landscape"
                 ? "w-[1060px] h-[610px] flex flex-col justify-between"
                 : "w-[540px] h-[920px] flex flex-col justify-between"
@@ -669,7 +630,7 @@ export default function ShareBuildCardModal({
                       return (
                         <div
                           key={i}
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold border backdrop-blur-md transition-all"
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold border backdrop-blur-md"
                           style={{
                             background: c.unlocked ? `${currentTheme.accentColor}35` : "rgba(0,0,0,0.65)",
                             borderColor: c.unlocked ? currentTheme.accentColor : "rgba(255,255,255,0.15)",
@@ -1017,10 +978,15 @@ export default function ShareBuildCardModal({
 
           {/* Action Buttons */}
           <div className="flex items-center gap-2.5 flex-wrap">
+            {exportError && (
+              <span className="text-[11px] text-rose-300 font-medium" role="alert">
+                {exportError}
+              </span>
+            )}
             <button
               type="button"
               onClick={handleCopySummary}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#edf0f7] transition-all bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 cursor-pointer shadow-sm"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#edf0f7] transition-[transform,background-color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 cursor-pointer shadow-sm"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copied ? "Copied Text!" : "Copy Summary"}</span>
@@ -1030,7 +996,7 @@ export default function ShareBuildCardModal({
               type="button"
               onClick={handleCopyImage}
               disabled={downloading}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#edf0f7] transition-all bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 disabled:opacity-50 cursor-pointer shadow-sm"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#edf0f7] transition-[transform,background-color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 disabled:opacity-50 cursor-pointer shadow-sm"
               title="Copy rendered poster image to clipboard (PNG)"
             >
               {copiedImage ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <ImageIcon className="w-3.5 h-3.5 text-[#c8a96e]" />}
@@ -1041,7 +1007,7 @@ export default function ShareBuildCardModal({
               type="button"
               onClick={handleDownload}
               disabled={downloading}
-              className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-[#0d1017] transition-all disabled:opacity-50 cursor-pointer shadow-lg hover:brightness-110 active:scale-95"
+              className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-[#0d1017] transition-[transform,filter,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] disabled:opacity-50 cursor-pointer shadow-lg hover:brightness-110 active:scale-[0.97]"
               style={{
                 background: `linear-gradient(135deg, ${currentTheme.accentColor}, #ffffff)`,
                 boxShadow: `0 0 20px ${currentTheme.accentColor}55`,

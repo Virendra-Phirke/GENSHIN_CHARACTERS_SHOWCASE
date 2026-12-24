@@ -1,25 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
+import { isAllowedImageUrl } from "@/lib/image-url";
 
 // 1x1 transparent WebP fallback buffer
 const TRANSPARENT_WEBP = Buffer.from(
   "UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==",
   "base64"
 );
-
-const ALLOWED_HOSTS = [
-  "enka.network",
-  "static.nanoka.cc",
-  "upload-os-bbs.hoyolab.com",
-  "fastly.jsdelivr.net",
-  "raw.githubusercontent.com",
-  "ambr.top",
-  "gi.yatta.top",
-  "homdgcat.wiki",
-  "shinshin.moe",
-  "genshin.jmp.blue",
-  "api.ambr.top",
-];
 
 function emptyWebpResponse() {
   return new NextResponse(TRANSPARENT_WEBP, {
@@ -34,24 +21,6 @@ function emptyWebpResponse() {
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_REDIRECT_HOPS = 2;
 const SAFE_IMAGE_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
-
-function isAllowedImageUrl(parsed: URL): boolean {
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    return false;
-  }
-  if (parsed.username || parsed.password) {
-    return false;
-  }
-  const host = parsed.hostname.toLowerCase();
-  if (
-    host === "localhost" ||
-    host.startsWith("[") ||
-    /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
-  ) {
-    return false;
-  }
-  return ALLOWED_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
-}
 
 function buildImageHeaders(contentType: string): Record<string, string> {
   return {

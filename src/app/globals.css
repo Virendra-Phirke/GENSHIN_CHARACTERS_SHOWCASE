@@ -17,7 +17,7 @@
   --gold: #c8a96e;
   --gold-soft: #e0c994;
   --line: rgba(217, 222, 232, .11);
-  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
   --background: #ffffff;
   --foreground: #18181b;
   --card: #ffffff;
@@ -103,8 +103,11 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .uid-input-wrap input { min-width: 0; width: 100%; color: var(--text); background: transparent; border: 0; outline: 0; font-size: 12px; letter-spacing: .025em; }
 .uid-input-wrap input::placeholder { color: #788292; }
 .input-region { color: #687282; font-size: 8px; letter-spacing: .14em; white-space: nowrap; }
-.primary-button { min-height: 54px; padding: 0 20px; border: 1px solid #d1b77f; background: linear-gradient(135deg, #d7bd88, #b7965d); color: #171913; font-size: 11px; font-weight: 700; letter-spacing: .015em; display: inline-flex; align-items: center; justify-content: center; gap: 12px; cursor: pointer; transition: transform .2s ease, filter .2s ease, box-shadow .2s ease; }
-.primary-button:hover { transform: translateY(-2px); filter: brightness(1.07); box-shadow: 0 9px 28px rgba(200,169,110,.13); }
+.primary-button { min-height: 54px; padding: 0 20px; border: 1px solid #d1b77f; background: linear-gradient(135deg, #d7bd88, #b7965d); color: #171913; font-size: 11px; font-weight: 700; letter-spacing: .015em; display: inline-flex; align-items: center; justify-content: center; gap: 12px; cursor: pointer; transition: transform 160ms var(--ease-out), filter 160ms ease; }
+.primary-button:active:not(:disabled) { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .primary-button:hover { transform: translateY(-2px); filter: brightness(1.07); }
+}
 .primary-button:disabled { opacity: .72; cursor: wait; transform: none; }
 .button-spinner { width: 15px; height: 15px; border: 2px solid rgba(20,20,20,.25); border-top-color: #171913; border-radius: 50%; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -501,21 +504,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
   }
 }
 
-@keyframes glyphExpand {
-  0% {
-    transform: scale(0.2);
-    opacity: 0.85;
-  }
-  50% {
-    transform: scale(1.6);
-    opacity: 0.45;
-  }
-  100% {
-    transform: scale(2.8);
-    opacity: 0;
-  }
-}
-
 @keyframes fadeSlideUp {
   0% {
     opacity: 0;
@@ -524,16 +512,5 @@ button, a { -webkit-tap-highlight-color: transparent; }
   100% {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes laserPulse {
-  0%, 100% {
-    stroke-opacity: 0.6;
-    stroke-dashoffset: 0;
-  }
-  50% {
-    stroke-opacity: 1;
-    stroke-dashoffset: -20;
   }
 }

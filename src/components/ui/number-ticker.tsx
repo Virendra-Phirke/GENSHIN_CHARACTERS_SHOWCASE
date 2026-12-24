@@ -58,7 +58,11 @@ export function NumberTicker({
             minimumFractionDigits: decimalPlaces,
             maximumFractionDigits: decimalPlaces,
           }).format(Number(latest.toFixed(decimalPlaces)))
-          ref.current.textContent = `${prefix}${formatted}${suffix}`
+          // Mutate React's single text node in place so React never throws NotFoundError on removeChild
+          const textNode = ref.current.firstChild
+          if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+            textNode.nodeValue = `${prefix}${formatted}${suffix}`
+          }
         }
       }),
     [springValue, decimalPlaces, prefix, suffix]
@@ -78,7 +82,7 @@ export function NumberTicker({
       )}
       {...props}
     >
-      {prefix}{initialFormatted}{suffix}
+      {`${prefix}${initialFormatted}${suffix}`}
     </span>
   )
 }

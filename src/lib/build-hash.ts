@@ -1,5 +1,31 @@
 import type { ShowcaseCharacter } from "@/lib/types";
 
+/** Orders live showcase slots first, then archived builds by most recent update. */
+export function sortShowcaseCharacters<
+  T extends {
+    id: number;
+    inCurrentShowcase?: boolean;
+    showcaseSlotOrder?: number | null;
+    updatedAt?: string;
+  },
+>(items: T[]): T[] {
+  return [...items].sort((a, b) => {
+    const aLive = Boolean(a.inCurrentShowcase);
+    const bLive = Boolean(b.inCurrentShowcase);
+    if (aLive !== bLive) return aLive ? -1 : 1;
+
+    if (aLive && bLive) {
+      const slotA = a.showcaseSlotOrder ?? Number.MAX_SAFE_INTEGER;
+      const slotB = b.showcaseSlotOrder ?? Number.MAX_SAFE_INTEGER;
+      if (slotA !== slotB) return slotA - slotB;
+    }
+
+    const timeCmp = (b.updatedAt || "").localeCompare(a.updatedAt || "");
+    if (timeCmp !== 0) return timeCmp;
+    return a.id - b.id;
+  });
+}
+
 /** Deterministic 32-bit FNV-1a hash of build-defining character properties. */
 export function computeCharacterBuildHash(character: ShowcaseCharacter): string {
   const canonical = {

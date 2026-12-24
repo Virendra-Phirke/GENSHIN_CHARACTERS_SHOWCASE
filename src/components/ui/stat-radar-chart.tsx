@@ -218,23 +218,32 @@ function StatRadarChart({
               <circle
                 cx={coord.x}
                 cy={coord.y}
-                r={isCurrentHovered ? "7" : "4.5"}
+                r={4.5}
                 fill={elementColor}
                 stroke="#0e141f"
-                strokeWidth={isCurrentHovered ? "2.5" : "2"}
-                className="transition-all duration-200 ease-out shadow-lg"
+                strokeWidth="2"
+                style={{
+                  transformBox: "fill-box",
+                  transformOrigin: "center",
+                  transform: isCurrentHovered ? "scale(1.45)" : "scale(1)",
+                }}
+                className="transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
               />
-              {isCurrentHovered && (
-                <circle
-                  cx={coord.x}
-                  cy={coord.y}
-                  r="10"
-                  fill="none"
-                  stroke={elementColor}
-                  strokeWidth="1.2"
-                  opacity="0.7"
-                />
-              )}
+              <circle
+                cx={coord.x}
+                cy={coord.y}
+                r="10"
+                fill="none"
+                stroke={elementColor}
+                strokeWidth="1.2"
+                style={{
+                  transformBox: "fill-box",
+                  transformOrigin: "center",
+                  transform: isCurrentHovered ? "scale(1)" : "scale(0.8)",
+                  opacity: isCurrentHovered ? 0.7 : 0,
+                }}
+                className="transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none"
+              />
             </g>
           );
         })}
@@ -251,10 +260,10 @@ function StatRadarChart({
               dominantBaseline="central"
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
-              className={`cursor-pointer transition-colors duration-200 font-semibold tracking-wider ${
-                isLabelHovered ? "fill-[#ffffff] font-bold" : "fill-[#9eaab9]"
+              className={`cursor-pointer transition-colors duration-150 font-semibold tracking-wider ${
+                isLabelHovered ? "fill-[#ffffff]" : "fill-[#9eaab9]"
               }`}
-              style={{ fontSize: isLabelHovered ? "10px" : "9px" }}
+              style={{ fontSize: "9px" }}
             >
               {coord.label}
             </text>
