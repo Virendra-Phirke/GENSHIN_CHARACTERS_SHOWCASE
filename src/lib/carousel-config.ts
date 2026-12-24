@@ -3,7 +3,7 @@ import {
   DEFAULT_CAROUSEL_CONFIG,
 } from "@/components/ui/carousel-customizer";
 
-export const CAROUSEL_STORAGE_KEY = "genshin_carousel_custom_config_v8";
+export const CAROUSEL_STORAGE_KEY = "genshin_carousel_custom_config_v9";
 
 const LEGACY_KEYS = [
   "genshin_carousel_custom_config_v1",
@@ -13,6 +13,7 @@ const LEGACY_KEYS = [
   "genshin_carousel_custom_config_v5",
   "genshin_carousel_custom_config_v6",
   "genshin_carousel_custom_config_v7",
+  "genshin_carousel_custom_config_v8",
 ];
 
 export function readCarouselConfig(): CarouselCustomConfig {
@@ -38,7 +39,7 @@ export function readCarouselConfig(): CarouselCustomConfig {
       }
     }
     if (merged.autoplay === "none") merged.autoplay = "drift";
-    if (typeof merged.speed !== "number" || merged.speed < 2) merged.speed = 7;
+    if (typeof merged.speed !== "number" || merged.speed < 1) merged.speed = DEFAULT_CAROUSEL_CONFIG.speed;
     return merged;
   } catch {
     return DEFAULT_CAROUSEL_CONFIG;
