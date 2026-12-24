@@ -273,8 +273,6 @@ export default function UnifiedShowcaseView({
   const [loading, setLoading] = useState(true);
   const [failedSplash, setFailedSplash] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [isSyncing, setIsSyncing] = useState(true);
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   // Creative UI State
   const buildDetailsGridRef = useRef<HTMLDivElement | null>(null);
@@ -375,7 +373,6 @@ export default function UnifiedShowcaseView({
     }
 
     async function loadShowcase() {
-      setIsSyncing(true);
       try {
         const result = await loadShowcaseWithArchive(SHOWCASE_UID, {
           signal: controller.signal,
@@ -390,17 +387,6 @@ export default function UnifiedShowcaseView({
         setProfile(result.showcase);
         setActiveCharacter((prev) => pickCharacter(result.showcase, prev?.id));
         setError("");
-
-        if (result.warning) {
-          setSyncNotice(result.warning);
-        } else if (result.added > 0 || result.updated > 0) {
-          const parts: string[] = [];
-          if (result.added > 0) parts.push(`+${result.added} archived`);
-          if (result.updated > 0) parts.push(`${result.updated} updated`);
-          setSyncNotice(`Enka synced · ${parts.join(", ")}`);
-        } else {
-          setSyncNotice(null);
-        }
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
         setProfile(null);
@@ -409,7 +395,6 @@ export default function UnifiedShowcaseView({
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
-          setIsSyncing(false);
         }
       }
     }
@@ -417,12 +402,6 @@ export default function UnifiedShowcaseView({
     void loadShowcase();
     return () => controller.abort();
   }, [initialCharacterId, attempt]);
-
-  const handleManualSync = useCallback(() => {
-    if (isSyncing) return;
-    setIsSyncing(true);
-    setAttempt((c) => c + 1);
-  }, [isSyncing]);
 
   const elementTheme = useMemo(() => {
     return ELEMENT_THEMES[activeCharacter?.element || ""] ?? DEFAULT_ELEMENT_THEME;
@@ -688,26 +667,6 @@ export default function UnifiedShowcaseView({
           <span className="px-2.5 py-0.5 rounded-full border border-[#c8a96e]/30 bg-[#c8a96e]/10 text-[#f2e2be] text-[10px] font-bold">
             AR <NumberTicker value={profile.adventureRank ?? 60} /> · WL <NumberTicker value={profile.worldLevel ?? 9} />
           </span>
-
-          {syncNotice && (
-            <span
-              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-[#c8d0de] text-[10px] max-w-[260px] truncate"
-              title={syncNotice}
-            >
-              {syncNotice}
-            </span>
-          )}
-
-          <button
-            type="button"
-            onClick={handleManualSync}
-            disabled={isSyncing}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[11px] font-medium text-[#d8dde6] transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer disabled:opacity-60"
-            title="Sync latest characters from Enka.Network into IndexedDB archive"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#c8a96e] ${isSyncing ? "animate-spin" : ""}`} />
-            <span className="hidden md:inline">{isSyncing ? "Syncing" : "Sync"}</span>
-          </button>
 
           <button
             type="button"

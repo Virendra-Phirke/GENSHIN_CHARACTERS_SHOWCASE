@@ -41,20 +41,22 @@ export default function ConfigPageClient() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { fxMode, setFxMode } = useFxMode();
 
-  const refreshSummary = useCallback(async () => {
-    try {
-      const archived = await readArchivedShowcase(SHOWCASE_UID);
-      setSummary(archived);
-    } catch {
-      setSummary(null);
-    } finally {
-      setLoadingSummary(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void refreshSummary();
-  }, [refreshSummary]);
+    let active = true;
+    readArchivedShowcase(SHOWCASE_UID)
+      .then((archived) => {
+        if (active) setSummary(archived);
+      })
+      .catch(() => {
+        if (active) setSummary(null);
+      })
+      .finally(() => {
+        if (active) setLoadingSummary(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleImportFile = useCallback(async (file: File | undefined) => {
     if (!file) return;
