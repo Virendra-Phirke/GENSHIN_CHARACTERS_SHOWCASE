@@ -6,19 +6,16 @@ import React, { useEffect, useState, useMemo, useRef, useCallback } from "react"
 import {
   Camera,
   Crown,
-  Download,
   Flame,
   History,
   RefreshCw,
   ShieldCheck,
   Sparkles,
   Swords,
-  Upload,
   Zap,
 } from "lucide-react";
 import type { PlayerShowcase, ShowcaseCharacter } from "@/lib/types";
 import { DEFAULT_ELEMENT_THEME, ELEMENT_THEMES, SHOWCASE_UID } from "@/lib/constants";
-import { exportArchiveJson, importArchiveJson } from "@/lib/showcase-db";
 import { loadShowcaseWithArchive } from "@/lib/showcase-sync";
 import { useFxMode } from "@/lib/fx-mode";
 import { analyzeArtifactSets, getArtifactKey } from "@/lib/artifact-sets";
@@ -278,7 +275,6 @@ export default function UnifiedShowcaseView({
   const [attempt, setAttempt] = useState(0);
   const [isSyncing, setIsSyncing] = useState(true);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
-  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   // Creative UI State
   const buildDetailsGridRef = useRef<HTMLDivElement | null>(null);
@@ -427,53 +423,6 @@ export default function UnifiedShowcaseView({
     setIsSyncing(true);
     setAttempt((c) => c + 1);
   }, [isSyncing]);
-
-  const handleExportArchive = useCallback(async () => {
-    try {
-      const json = await exportArchiveJson(SHOWCASE_UID);
-      if (!json) {
-        setSyncNotice("No archived characters available to export yet.");
-        return;
-      }
-      const blob = new Blob([json], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `astra-showcase-${SHOWCASE_UID}-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      setSyncNotice("Exported character archive backup (.json).");
-    } catch {
-      setSyncNotice("Could not export archive backup.");
-    }
-  }, []);
-
-  const handleImportArchive = useCallback(
-    async (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      event.target.value = "";
-      if (!file) return;
-
-      try {
-        const text = await file.text();
-        const { showcase, imported } = await importArchiveJson(text, SHOWCASE_UID);
-        setProfile(showcase);
-        setActiveCharacter((prev) => {
-          if (prev) {
-            return showcase.characters.find((c) => c.id === prev.id) ?? showcase.characters[0] ?? null;
-          }
-          return showcase.characters[0] ?? null;
-        });
-        setError("");
-        setSyncNotice(`Imported ${imported} character${imported === 1 ? "" : "s"} into archive.`);
-      } catch (err) {
-        setSyncNotice(err instanceof Error ? err.message : "Failed to import backup file.");
-      }
-    },
-    [],
-  );
 
   const elementTheme = useMemo(() => {
     return ELEMENT_THEMES[activeCharacter?.element || ""] ?? DEFAULT_ELEMENT_THEME;
@@ -759,33 +708,6 @@ export default function UnifiedShowcaseView({
             <RefreshCw className={`w-3.5 h-3.5 text-[#c8a96e] ${isSyncing ? "animate-spin" : ""}`} />
             <span className="hidden md:inline">{isSyncing ? "Syncing" : "Sync"}</span>
           </button>
-
-          <button
-            type="button"
-            onClick={handleExportArchive}
-            className="hidden sm:flex items-center justify-center p-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[#b0b7c6] hover:text-white transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.95] cursor-pointer"
-            title="Export IndexedDB character archive (.json)"
-            aria-label="Export character archive backup"
-          >
-            <Download className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => importInputRef.current?.click()}
-            className="hidden sm:flex items-center justify-center p-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[#b0b7c6] hover:text-white transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.95] cursor-pointer"
-            title="Import character archive backup (.json)"
-            aria-label="Import character archive backup"
-          >
-            <Upload className="w-3.5 h-3.5" />
-          </button>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleImportArchive}
-            className="hidden"
-          />
 
           <button
             type="button"

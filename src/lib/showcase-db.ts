@@ -624,3 +624,26 @@ export async function importArchiveJson(
   const showcase = toPublicShowcase(targetUid, finalProfile, Array.from(byId.values()));
   return { showcase, imported };
 }
+
+/** Deletes local IndexedDB records for a single UID without touching Neon Postgres. */
+export async function clearLocalArchive(uid: string): Promise<void> {
+  if (!isIndexedDbSupported()) return;
+
+  const db = await openShowcaseDb();
+  const tx = db.transaction([PROFILES_STORE, CHARACTERS_STORE, SNAPSHOTS_STORE], "readwrite");
+  const profileStore = tx.objectStore(PROFILES_STORE);
+  const charStore = tx.objectStore(CHARACTERS_STORE);
+  const snapStore = tx.objectStore(SNAPSHOTS_STORE);
+
+  profileStore.delete(uid);
+
+  const [charKeys, snapKeys] = await Promise.all([
+    requestToPromise(charStore.index("by_uid").getAllKeys(uid)),
+    requestToPromise(snapStore.index("by_uid").getAllKeys(uid)),
+  ]);
+
+  for (const key of charKeys) charStore.delete(key);
+  for (const key of snapKeys) snapStore.delete(key);
+
+  await transactionDone(tx);
+}
