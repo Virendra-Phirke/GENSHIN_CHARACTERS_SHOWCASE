@@ -35,7 +35,7 @@ export const DEFAULT_CAROUSEL_CONFIG: CarouselCustomConfig = {
   preset: "orbit",
   intro: "spin",
   aspect: "portrait",
-  cardWidth: 460,
+  cardWidth: 140,
   gap: 156,
   curve: 1,
   tilt: 0,
@@ -55,7 +55,7 @@ export const DEFAULT_CAROUSEL_CONFIG: CarouselCustomConfig = {
   fadeColor: "#000000",
   depthFade: 0.21,
   innerShade: 0.82,
-  cornerRadius: 12,
+  cornerRadius: 0,
   captions: false,
 };
 
