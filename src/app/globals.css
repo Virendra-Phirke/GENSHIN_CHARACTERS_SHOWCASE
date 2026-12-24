@@ -52,7 +52,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; background: var(--bg); overscroll-behavior-y: none; }
+html { background: var(--bg); overscroll-behavior-y: none; }
 body {
   margin: 0;
   background: var(--bg);
@@ -488,21 +488,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
 /* =========================================================================
    ANIMATIONS & TRANSITIONS (Features 1, 2, 4, 10, 16)
    ========================================================================= */
-
-@keyframes auroraWave {
-  0% {
-    transform: translateY(0) scaleY(1) skewX(0deg);
-    opacity: 0.12;
-  }
-  50% {
-    transform: translateY(18px) scaleY(1.08) skewX(-2deg);
-    opacity: 0.22;
-  }
-  100% {
-    transform: translateY(-12px) scaleY(0.96) skewX(2deg);
-    opacity: 0.15;
-  }
-}
 
 @keyframes fadeSlideUp {
   0% {

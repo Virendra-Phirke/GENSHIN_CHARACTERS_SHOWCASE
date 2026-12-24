@@ -52,64 +52,6 @@ const GlowCursor = dynamic(
 );
 
 // ---------------------------------------------------------------------------
-// FEATURE 5: Fluid Inertia Smooth Scroll with Dynamic Velocity Tilt (Zero React Re-renders)
-// ---------------------------------------------------------------------------
-function useScrollVelocityTilt(targetRef: React.RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-
-    let lastY = window.scrollY;
-    let lastTime = performance.now();
-    let currentTilt = 0;
-    let targetTilt = 0;
-    let animId = 0;
-
-    const tick = () => {
-      animId = 0;
-      targetTilt *= 0.82;
-      currentTilt += (targetTilt - currentTilt) * 0.35;
-
-      const el = targetRef.current;
-      if (el) {
-        if (Math.abs(currentTilt) < 0.03 && Math.abs(targetTilt) < 0.03) {
-          currentTilt = 0;
-          targetTilt = 0;
-          if (el.style.transform) {
-            el.style.transform = "";
-          }
-          return;
-        }
-        el.style.transform = `translate3d(0, ${(currentTilt * 3.5).toFixed(2)}px, 0)`;
-      }
-
-      animId = requestAnimationFrame(tick);
-    };
-
-    const handleScroll = () => {
-      const now = performance.now();
-      const currentY = window.scrollY;
-      const dt = Math.max(now - lastTime, 8);
-      const dy = currentY - lastY;
-      const v = (dy / dt) * 16;
-
-      targetTilt = Math.min(Math.max(v * -0.14, -2.0), 2.0);
-      lastY = currentY;
-      lastTime = now;
-
-      if (!animId) {
-        animId = requestAnimationFrame(tick);
-      }
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      if (animId) cancelAnimationFrame(animId);
-    };
-  }, [targetRef]);
-}
-
-// ---------------------------------------------------------------------------
 // FEATURE 6: Scroll-Driven Stat Counter Animation (Magic UI NumberTicker)
 // ---------------------------------------------------------------------------
 function CountUpStat({
@@ -275,8 +217,6 @@ export default function UnifiedShowcaseView({
   const [attempt, setAttempt] = useState(0);
 
   // Creative UI State
-  const buildDetailsGridRef = useRef<HTMLDivElement | null>(null);
-  useScrollVelocityTilt(buildDetailsGridRef); // Feature 5 (ref-driven, zero re-renders)
   const [shareModalOpen, setShareModalOpen] = useState(false); // Feature 20
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [isResonanceActive, setIsResonanceActive] = useState(false); // Feature 15
@@ -622,24 +562,12 @@ export default function UnifiedShowcaseView({
         densityScale={fxMode === "lite" ? 0.55 : 1}
       />
 
-      {/* #2: Liquid Elemental Ink Morph — GPU-friendly gradient aurora (no heavy fixed blur shader) */}
+      {/* Ambient Elemental Aurora — single static GPU-composited layer for smooth scrolling */}
       <div
-        className="pointer-events-none fixed inset-x-0 top-0 h-[520px] opacity-22"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[520px] opacity-24"
         style={{
           background: `radial-gradient(ellipse 75% 85% at 50% 0%, ${elementTheme.accent}66 0%, ${elementTheme.glow} 38%, transparent 72%)`,
-          transform: "translateZ(0)",
           contain: "strict",
-        }}
-      />
-      {/* Ink turbulence layer */}
-      <div
-        className="pointer-events-none fixed inset-x-0 top-0 h-[460px] opacity-12"
-        style={{
-          background: `radial-gradient(ellipse 45% 70% at 30% 0%, ${elementTheme.accent}55, transparent 68%), radial-gradient(ellipse 45% 70% at 70% 0%, ${elementTheme.glow}, transparent 68%)`,
-          transform: "translateZ(0)",
-          willChange: "transform, opacity",
-          contain: "strict",
-          animation: "auroraWave 8s ease-in-out infinite alternate",
         }}
       />
 
@@ -965,11 +893,7 @@ export default function UnifiedShowcaseView({
               </div>
             </div>
 
-            {/* Feature 5: Fluid Inertia Scroll with Dynamic Velocity Tilt */}
-            <div
-              ref={buildDetailsGridRef}
-              className="build-details-grid"
-            >
+            <div className="build-details-grid">
               {/* 1. Combat Attributes & Stat Radar Panel */}
               <section id="section-combat" className="build-panel combat-panel">
                 <div className="panel-header">

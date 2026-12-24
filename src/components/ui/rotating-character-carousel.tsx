@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { Sliders } from "lucide-react";
 import CircularCarousel from "./circular-carousel";
-import CarouselCustomizer, {
-  CarouselCustomConfig,
+import {
+  type CarouselCustomConfig,
   DEFAULT_CAROUSEL_CONFIG,
 } from "./carousel-customizer";
+import { CAROUSEL_STORAGE_KEY, readCarouselConfig } from "@/lib/carousel-config";
 import type { ShowcaseCharacter } from "@/lib/types";
 import { DEFAULT_ELEMENT_THEME, ELEMENT_THEMES } from "@/lib/constants";
 
@@ -16,8 +16,6 @@ interface RotatingCharacterCarouselProps {
   onSelectCharacter: (character: ShowcaseCharacter) => void;
 }
 
-const STORAGE_KEY = "genshin_carousel_custom_config_v7";
-
 type RosterFilter = "all" | "live" | "archived";
 
 export default function RotatingCharacterCarousel({
@@ -26,65 +24,25 @@ export default function RotatingCharacterCarousel({
   onSelectCharacter,
 }: RotatingCharacterCarouselProps) {
   const [isMobile, setIsMobile] = useState(false);
-  const [showCustomizer, setShowCustomizer] = useState(false);
   const [rosterFilter, setRosterFilter] = useState<RosterFilter>("all");
   const [config, setConfig] = useState<CarouselCustomConfig>(DEFAULT_CAROUSEL_CONFIG);
 
-  // Initialize from localStorage if saved
+  // Hydrate carousel config saved on /config and sync across tabs
   useEffect(() => {
-    let rafId = 0;
-    try {
-      localStorage.removeItem("genshin_carousel_custom_config_v1");
-      localStorage.removeItem("genshin_carousel_custom_config_v2");
-      localStorage.removeItem("genshin_carousel_custom_config_v3");
-      localStorage.removeItem("genshin_carousel_custom_config_v4");
-      localStorage.removeItem("genshin_carousel_custom_config_v5");
-      localStorage.removeItem("genshin_carousel_custom_config_v6");
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-          const record = parsed as Record<string, unknown>;
-          const safePatch: Partial<CarouselCustomConfig> = {};
-          for (const key of Object.keys(DEFAULT_CAROUSEL_CONFIG) as Array<keyof CarouselCustomConfig>) {
-            const val = record[key];
-            if (typeof val === typeof DEFAULT_CAROUSEL_CONFIG[key]) {
-              (safePatch as Record<string, unknown>)[key] = val;
-            }
-          }
-          if (safePatch.autoplay === "none") safePatch.autoplay = "drift";
-          if (typeof safePatch.speed !== "number" || safePatch.speed < 2) safePatch.speed = 7;
-          rafId = requestAnimationFrame(() => {
-            setConfig((prev) => ({ ...prev, ...safePatch }));
-          });
-        }
+    const rafId = requestAnimationFrame(() => {
+      setConfig(readCarouselConfig());
+    });
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CAROUSEL_STORAGE_KEY || event.key === null) {
+        setConfig(readCarouselConfig());
       }
-    } catch {
-      // Ignore parse errors
-    }
+    };
+    window.addEventListener("storage", onStorage);
     return () => {
-      if (rafId) cancelAnimationFrame(rafId);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
-
-  // Save to localStorage when changed
-  const handleConfigChange = (newConfig: CarouselCustomConfig) => {
-    setConfig(newConfig);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(newConfig));
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
-  const handleResetConfig = () => {
-    setConfig(DEFAULT_CAROUSEL_CONFIG);
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-  };
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 640);
@@ -162,69 +120,36 @@ export default function RotatingCharacterCarousel({
           </div>
         </div>
 
-        {/* Right Side Roster Filter + Customize Button */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          {archivedCount > 0 && (
-            <div
-              className="flex items-center p-0.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[11px] font-medium"
-              role="group"
-              aria-label="Filter showcase characters"
-            >
-              {(
-                [
-                  { id: "all", label: `All (${characters.length})` },
-                  { id: "live", label: `Live (${liveCount})` },
-                  { id: "archived", label: `Archived (${archivedCount})` },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setRosterFilter(tab.id)}
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                    rosterFilter === tab.id
-                      ? "bg-[#c8a96e]/20 text-[#f2e2be] border border-[#c8a96e]/40"
-                      : "text-[#929baa] hover:text-white border border-transparent"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowCustomizer((prev) => !prev)}
-            className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-medium transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] shadow-sm cursor-pointer ${
-              showCustomizer
-                ? "bg-[#c8a96e]/20 border-[#c8a96e] text-[#f2e2be] ring-1 ring-[#c8a96e]/40"
-                : "bg-[#111722]/85 border-white/[0.08] text-[#b0b7c6] hover:text-white hover:border-white/20 hover:bg-[#171f2e]"
-            }`}
-            title="Modify 3D Circular Carousel settings"
+        {/* Right Side Roster Filter */}
+        {archivedCount > 0 && (
+          <div
+            className="flex items-center p-0.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[11px] font-medium"
+            role="group"
+            aria-label="Filter showcase characters"
           >
-            <Sliders className="w-3.5 h-3.5 text-[#c8a96e] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:rotate-90" />
-            <span>Customize</span>
-            <span
-              className={`w-1.5 h-1.5 rounded-full transition-colors duration-150 ${
-                showCustomizer ? "bg-[#c8a96e]" : "bg-[#717688]"
-              }`}
-            />
-          </button>
-        </div>
+            {(
+              [
+                { id: "all", label: `All (${characters.length})` },
+                { id: "live", label: `Live (${liveCount})` },
+                { id: "archived", label: `Archived (${archivedCount})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setRosterFilter(tab.id)}
+                className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                  rosterFilter === tab.id
+                    ? "bg-[#c8a96e]/20 text-[#f2e2be] border border-[#c8a96e]/40"
+                    : "text-[#929baa] hover:text-white border border-transparent"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-
-      {/* Expandable Live Customizer Panel */}
-      {showCustomizer && (
-        <div className="px-4 sm:px-8">
-          <CarouselCustomizer
-            config={config}
-            onChange={handleConfigChange}
-            onReset={handleResetConfig}
-            onClose={() => setShowCustomizer(false)}
-          />
-        </div>
-      )}
 
       {/* 3D Panorama CircularCarousel Stage */}
       <div className="relative w-full h-[520px] sm:h-[600px] lg:h-[640px] flex items-center justify-center">

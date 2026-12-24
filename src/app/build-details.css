@@ -515,6 +515,8 @@
 
 .character-build-content {
   padding-bottom: 64px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
 }
 
 .build-section-heading {

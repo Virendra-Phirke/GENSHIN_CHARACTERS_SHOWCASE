@@ -22,9 +22,16 @@ import {
 } from "@/lib/showcase-db";
 import { loadShowcaseWithArchive } from "@/lib/showcase-sync";
 import { type FxMode, useFxMode } from "@/lib/fx-mode";
+import {
+  readCarouselConfig,
+  resetCarouselConfig,
+  saveCarouselConfig,
+} from "@/lib/carousel-config";
+import CarouselCustomizer, {
+  type CarouselCustomConfig,
+  DEFAULT_CAROUSEL_CONFIG,
+} from "@/components/ui/carousel-customizer";
 import type { PlayerShowcase } from "@/lib/types";
-
-const CAROUSEL_STORAGE_KEY = "genshin_carousel_custom_config_v7";
 
 type Notice = {
   tone: "ok" | "error";
@@ -38,8 +45,16 @@ export default function ConfigPageClient() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [carouselConfig, setCarouselConfig] = useState<CarouselCustomConfig>(DEFAULT_CAROUSEL_CONFIG);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { fxMode, setFxMode } = useFxMode();
+
+  useEffect(() => {
+    const rafId = requestAnimationFrame(() => {
+      setCarouselConfig(readCarouselConfig());
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -171,13 +186,15 @@ export default function ConfigPageClient() {
     }
   }, [confirmClear]);
 
+  const handleCarouselConfigChange = useCallback((nextConfig: CarouselCustomConfig) => {
+    setCarouselConfig(nextConfig);
+    saveCarouselConfig(nextConfig);
+  }, []);
+
   const handleResetCarousel = useCallback(() => {
-    try {
-      window.localStorage.removeItem(CAROUSEL_STORAGE_KEY);
-      setNotice({ tone: "ok", text: "Carousel settings reset to default." });
-    } catch {
-      setNotice({ tone: "error", text: "Could not access browser storage." });
-    }
+    setCarouselConfig(DEFAULT_CAROUSEL_CONFIG);
+    resetCarouselConfig();
+    setNotice({ tone: "ok", text: "Carousel settings reset to default." });
   }, []);
 
   const totalChars = summary?.characters.length ?? 0;
@@ -186,7 +203,7 @@ export default function ConfigPageClient() {
 
   return (
     <div className="min-h-screen bg-[#0a0e16] text-[#e6e8ed] px-4 sm:px-8 pb-16">
-      <header className="max-w-3xl mx-auto h-20 flex items-center justify-between border-b border-white/10">
+      <header className="max-w-5xl mx-auto h-20 flex items-center justify-between border-b border-white/10">
         <div className="flex items-center gap-3">
           <div className="w-6 h-6 border border-[#c8a96e] rotate-45 grid place-items-center">
             <span className="w-2 h-2 bg-[#c8a96e]" />
@@ -207,7 +224,7 @@ export default function ConfigPageClient() {
         </Link>
       </header>
 
-      <main className="max-w-3xl mx-auto pt-8 space-y-6">
+      <main className="max-w-5xl mx-auto pt-8 space-y-6">
         <div>
           <span className="text-[10px] font-mono font-bold tracking-[0.2em] text-[#c8a96e] uppercase">
             UID {SHOWCASE_UID}
@@ -413,7 +430,7 @@ export default function ConfigPageClient() {
             <div>
               <span className="block text-xs font-medium text-[#e6e8ed]">3D Carousel Layout</span>
               <span className="block text-[10px] text-[#7f8a9c]">
-                Restore default orbit angle, speed, and card sizing.
+                Customize orbit angle, speed, spacing, perspective, and borders.
               </span>
             </div>
 
@@ -425,6 +442,15 @@ export default function ConfigPageClient() {
               <RotateCcw size={13} className="text-[#c8a96e]" /> Reset Carousel
             </button>
           </div>
+        </section>
+
+        {/* Section 4: Full 3D Carousel Customizer */}
+        <section>
+          <CarouselCustomizer
+            config={carouselConfig}
+            onChange={handleCarouselConfigChange}
+            onReset={handleResetCarousel}
+          />
         </section>
       </main>
     </div>
