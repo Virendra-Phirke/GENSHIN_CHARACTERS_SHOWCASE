@@ -196,7 +196,7 @@ function ParallaxHeroArt({
         onMouseMove={handleMouseMove}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className="character-hero-art-stage group relative w-full flex items-center justify-center select-none overflow-visible cursor-pointer"
+        className="character-hero-art-stage group relative w-full flex items-center justify-center select-none overflow-visible"
         style={{ perspective: "1200px", height: "clamp(520px, 58vh, 720px)" }}
       >
         {/* Layer 1 (Deep Background): Elemental Ambient Mandala & Radiant Aurora (zero blur filter) */}
@@ -225,11 +225,12 @@ function ParallaxHeroArt({
         {/* Layer 2 (Middle Layer): Clean High-Impact Character Splash Artwork with 3D Tilt */}
         <div
           ref={artFrameRef}
-          className="character-hero-art-frame relative w-full transition-transform duration-200 ease-out cursor-pointer"
+          className="character-hero-art-frame relative w-full transition-transform duration-200 ease-out"
           style={{
             transformStyle: "preserve-3d",
             willChange: "transform",
           }}
+          title="Double-click to open Fullscreen Spotlight"
           onDoubleClick={() => setModalOpen(true)}
         >
           {splashSrc ? (
@@ -288,7 +289,7 @@ function ParallaxHeroArt({
             e.stopPropagation();
             setModalOpen(true);
           }}
-          className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0b0e16]/90 hover:bg-[#141924] border border-white/10 hover:border-white/25 text-[#c8a96e] hover:text-[#f3e1bf] text-xs font-medium transition-[background-color,border-color,color,opacity] duration-200 opacity-85 group-hover:opacity-100 shadow-lg cursor-pointer"
+          className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0b0e16]/90 hover:bg-[#141924] border border-white/10 hover:border-white/25 text-[#c8a96e] hover:text-[#f3e1bf] text-xs font-medium transition-[transform,background-color,border-color,color,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] opacity-85 group-hover:opacity-100 shadow-lg cursor-pointer"
           title="Open Fullscreen Spotlight"
         >
           <Maximize2 className="w-3.5 h-3.5" />

@@ -33,6 +33,7 @@ export default function ArtifactRollInspector({ artifact }: ArtifactRollInspecto
         <button
           type="button"
           onClick={() => setShowDetail((prev) => !prev)}
+          aria-expanded={showDetail}
           className="flex items-center gap-1.5 text-[#8894a4] hover:text-[#f1f3f7] transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] group cursor-pointer shrink-0"
           title="Click to reveal substat upgrade rolls & RV%"
         >

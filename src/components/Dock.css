@@ -2,6 +2,11 @@
   --dock-size: 40px;
   --dock-gap: 6px;
   --dock-accent: #c8a96e;
+  position: fixed;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 300;
   contain: layout style;
 }
 
@@ -137,6 +142,27 @@
 
 @media (max-width: 640px) {
   .astra-dock {
-    display: none;
+    --dock-size: 38px;
+    left: 50%;
+    top: auto;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+  }
+  .astra-dock__rail {
+    flex-direction: row;
+    max-height: none;
+    max-width: calc(100vw - 20px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    opacity: 0.94;
+  }
+  .astra-dock__dot {
+    left: 50%;
+    top: auto;
+    bottom: -4px;
+    width: 12px;
+    height: 4px;
+    margin-top: 0;
+    margin-left: -6px;
   }
 }

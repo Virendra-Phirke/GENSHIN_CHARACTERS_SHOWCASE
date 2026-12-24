@@ -225,8 +225,10 @@ export default function UnifiedShowcaseView({
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [isResonanceActive, setIsResonanceActive] = useState(false); // Feature 15
   const [hoveredSetBonus, setHoveredSetBonus] = useState<string | null>(null); // Feature 10
+  const [switchToast, setSwitchToast] = useState<{ name: string; level: number; accent: string } | null>(null);
   const { fxMode, cycleFxMode } = useFxMode();
   const preloadedSplashesRef = useRef<Set<string>>(new Set());
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Instant, non-blocking character switch via React.startTransition
   const charactersList = profile?.characters;
   const activeCharacterId = activeCharacter?.id;
@@ -276,9 +278,21 @@ export default function UnifiedShowcaseView({
         setActiveCharacter(target);
         setFailedSplash(null);
       });
+      if (typeof window !== "undefined" && window.scrollY > 360) {
+        const accent = (target.element && ELEMENT_THEMES[target.element]?.accent) || DEFAULT_ELEMENT_THEME.accent;
+        setSwitchToast({ name: target.name, level: target.level ?? 90, accent });
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => setSwitchToast(null), 1800);
+      }
     },
     [activeCharacterId],
   );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Character Dock items
   const dockItems = useMemo(() => {
@@ -731,11 +745,11 @@ export default function UnifiedShowcaseView({
             <div className="character-build-intro">
               <div className="relative">
                 <div className="relative z-10">
-                  <div className="eyebrow flex items-center gap-2 text-[9px] font-bold tracking-[0.22em] text-[#c8a96e]" style={{ animation: "fadeSlideUp 500ms 0ms both" }}>
+                  <div className="eyebrow flex items-center gap-2 text-[10px] font-bold tracking-[0.18em] text-[#c8a96e]" style={{ animation: "fadeSlideUp 500ms 0ms both" }}>
                     <span className="eyebrow-line w-6 h-[1px] bg-[#c8a96e]" />
                     {activeCharacter.inCurrentShowcase === false
-                      ? `CHARACTER DOSSIER · ARCHIVED BUILD${activeCharacter.updatedAt ? ` (${activeCharacter.updatedAt.slice(0, 10)})` : ""}`
-                      : "CHARACTER DOSSIER · LIVE IN-GAME BUILD"}
+                      ? `ARCHIVED BUILD${activeCharacter.updatedAt ? ` · ${activeCharacter.updatedAt.slice(0, 10)}` : ""}`
+                      : "LIVE IN-GAME BUILD"}
                   </div>
 
                   <div className="character-title-row flex items-center justify-between gap-4">
@@ -889,10 +903,6 @@ export default function UnifiedShowcaseView({
           <section className="character-build-content mt-12">
             <div className="build-section-heading">
               <div>
-                <span className="eyebrow flex items-center gap-2 text-[9px] font-bold tracking-[0.2em] text-[#c8a96e]">
-                  <span className="eyebrow-line w-5 h-[1px] bg-[#c8a96e]" />
-                  TECHNICAL DOSSIER
-                </span>
                 <h2>Build & Combat Breakdown</h2>
               </div>
             </div>
@@ -1074,13 +1084,14 @@ export default function UnifiedShowcaseView({
                     )}
                   </div>
 
-                  {/* Feature 7 & 10: Interactive Artifact Set Resonance Glow on Hover */}
+                  {/* Feature 7 & 10: Interactive Artifact Set Resonance Glow on Hover / Focus / Click */}
                   <div className="set-bonus-tags">
                     {activeSetBonuses.map((bonus) => {
                       const isHovered = hoveredSetBonus === bonus.setName;
                       return (
-                        <span
-                          className={`set-bonus-chip cursor-pointer transition-[transform,border-color,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${isHovered
+                        <button
+                          type="button"
+                          className={`set-bonus-chip cursor-pointer transition-[transform,border-color,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] ${isHovered
                             ? "scale-105"
                             : "hover:bg-white/10"
                             }`}
@@ -1093,11 +1104,17 @@ export default function UnifiedShowcaseView({
                             boxShadow: isHovered ? `0 0 10px ${elementTheme.accent}35` : undefined,
                           }}
                           key={bonus.setName}
+                          aria-pressed={isHovered}
                           onMouseEnter={() => setHoveredSetBonus(bonus.setName)}
                           onMouseLeave={() => setHoveredSetBonus(null)}
+                          onFocus={() => setHoveredSetBonus(bonus.setName)}
+                          onBlur={() => setHoveredSetBonus(null)}
+                          onClick={() =>
+                            setHoveredSetBonus((prev) => (prev === bonus.setName ? null : bonus.setName))
+                          }
                         >
                           {bonus.count}-Piece {bonus.setName}
-                        </span>
+                        </button>
                       );
                     })}
                   </div>
@@ -1155,6 +1172,8 @@ export default function UnifiedShowcaseView({
                         key={`${artifact.slot}-${index}`}
                         onMouseEnter={() => setHoveredSetBonus(artifact.setName || artifact.slot)}
                         onMouseLeave={() => setHoveredSetBonus(null)}
+                        onFocus={() => setHoveredSetBonus(artifact.setName || artifact.slot)}
+                        onBlur={() => setHoveredSetBonus(null)}
                         className="transition-[opacity,border-color,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] rounded-xl overflow-hidden"
                         style={{
                           border: isSetResonant
@@ -1390,18 +1409,34 @@ export default function UnifiedShowcaseView({
         />
       )}
 
-      {/* Lightweight Static Character Switcher Rail on Left Edge */}
+      {/* Non-blocking feedback pill when switching characters while scrolled down */}
+      {switchToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[400] flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#101624]/95 border border-white/15 text-xs font-medium text-[#f3f5f9] shadow-[0_12px_28px_rgba(0,0,0,0.65)] pointer-events-none animate-in fade-in slide-in-from-top-2 duration-150"
+        >
+          <span
+            className="w-2 h-2 rounded-full shrink-0"
+            style={{ backgroundColor: switchToast.accent }}
+          />
+          <span>{switchToast.name}</span>
+          <span className="text-[10px] font-mono text-[#8e99a8]">Lv. {switchToast.level}</span>
+        </div>
+      )}
+
+      {/* Lightweight Character Switcher Rail (left vertical on desktop, bottom horizontal on mobile) */}
       <Dock
         items={dockItems}
         position="left"
         baseItemSize={40}
         gap={6}
         accentColor={elementTheme.accent}
-        className="!fixed !left-2.5 !top-1/2 !-translate-y-1/2 !z-[300] select-none"
+        className="select-none"
       />
 
       {/* Showcase Footer */}
-      <footer className="profile-footer max-w-[1440px] mx-auto px-4 sm:px-8 py-6 border-t border-white/10 flex flex-wrap items-center justify-between text-[9px] text-[#788496] tracking-wider">
+      <footer className="profile-footer max-w-[1440px] mx-auto px-4 sm:px-8 pt-6 pb-24 sm:pb-6 border-t border-white/10 flex flex-wrap items-center justify-between text-[10px] text-[#788496] tracking-wider">
         <span className="flex items-center gap-2">
           <ShieldCheck size={14} className="text-[#c8a96e]" /> Authenticated Public Showcase Data Only
         </span>

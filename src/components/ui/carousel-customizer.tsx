@@ -100,7 +100,7 @@ export default function CarouselCustomizer({
             Customize
           </h4>
           <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-[#c8a96e]">
-            Orbit Mode
+            {config.preset} Mode
           </span>
         </div>
 
@@ -108,7 +108,7 @@ export default function CarouselCustomizer({
           <button
             type="button"
             onClick={onReset}
-            className="flex items-center gap-1.5 text-xs font-medium text-[#9ba2b3] hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] hover:border-white/[0.16] transition-colors px-2.5 py-1.5 rounded-lg shadow-sm"
+            className="flex items-center gap-1.5 text-xs font-medium text-[#9ba2b3] hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] hover:border-white/[0.16] transition-[transform,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] px-2.5 py-1.5 rounded-lg shadow-sm cursor-pointer"
             title="Reset to default configuration"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -118,7 +118,7 @@ export default function CarouselCustomizer({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-[#7a8194] hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] hover:border-white/[0.16] transition-colors"
+              className="p-1.5 rounded-lg text-[#7a8194] hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] hover:border-white/[0.16] transition-[transform,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] cursor-pointer"
               title="Close panel"
             >
               <X className="w-4 h-4" />

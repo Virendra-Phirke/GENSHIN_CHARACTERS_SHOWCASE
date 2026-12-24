@@ -34,7 +34,7 @@
   height: 100%;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: linear-gradient(165deg, rgba(26, 33, 46, 0.75), rgba(14, 19, 28, 0.88));
-  border-radius: 4px;
+  border-radius: 14px;
   overflow: hidden;
   transition: transform 220ms var(--ease-out), border-color 200ms ease;
 }
@@ -113,7 +113,7 @@
   padding: 4px 9px;
   border: 1px solid currentColor;
   border-radius: 999px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -131,7 +131,7 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(14, 19, 28, 0.88);
   color: #aeb7c4;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.06em;
   border-radius: 999px;
@@ -152,10 +152,10 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(10, 14, 22, 0.9);
   color: #d1d7e2;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  border-radius: 3px;
+  border-radius: 6px;
 }
 
 /* Card Body */
@@ -221,9 +221,9 @@
   border: 1px solid rgba(200, 169, 110, 0.25);
   background: rgba(200, 169, 110, 0.08);
   color: #e5cd9d;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
-  border-radius: 3px;
+  border-radius: 6px;
   white-space: nowrap;
 }
 
@@ -373,10 +373,10 @@
   border: 1px solid rgba(255, 255, 255, 0.09);
   background: rgba(255, 255, 255, 0.028);
   color: #b5becb;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  border-radius: 2px;
+  border-radius: 8px;
 }
 
 .character-identity-chips .element-chip {
@@ -406,7 +406,7 @@
   padding: 12px 16px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.025), rgba(12, 17, 25, 0.7));
-  border-radius: 3px;
+  border-radius: 12px;
   margin-bottom: 24px;
 }
 
@@ -418,7 +418,7 @@
 
 .constellation-label {
   color: #8c97a8;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.14em;
 }
@@ -471,7 +471,7 @@
   gap: 1px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   background: rgba(255, 255, 255, 0.08);
-  border-radius: 3px;
+  border-radius: 12px;
   overflow: hidden;
 }
 
@@ -486,9 +486,9 @@
 
 .quickstat-card span {
   color: var(--gold);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
 }
 
 .quickstat-card strong {
@@ -505,7 +505,7 @@
 
 .quickstat-card small {
   color: #8893a2;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.4;
 }
 
@@ -556,7 +556,7 @@
   padding: clamp(18px, 2.2vw, 24px);
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: linear-gradient(155deg, rgba(24, 31, 43, 0.82), rgba(14, 18, 26, 0.9));
-  border-radius: 4px;
+  border-radius: 14px;
   contain: layout style;
 }
 
@@ -591,9 +591,9 @@
   align-items: center;
   gap: 8px;
   color: var(--gold);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
 }
 
 .panel-badge {
@@ -601,10 +601,10 @@
   border: 1px solid rgba(255, 255, 255, 0.09);
   background: rgba(255, 255, 255, 0.03);
   color: #8e99a8;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  border-radius: 2px;
+  letter-spacing: 0.08em;
+  border-radius: 6px;
 }
 
 /* Combat Attributes Panel */
@@ -620,15 +620,11 @@
   align-items: center;
   gap: 14px;
   min-height: 44px;
-  padding: 10px 0;
+  padding: 10px 8px;
+  margin: 0 -8px;
+  border-radius: 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  transition: padding 0.2s ease, background 0.2s ease;
-}
-
-.build-stat:hover {
-  padding-left: 8px;
-  padding-right: 8px;
-  background: rgba(200, 169, 110, 0.035);
+  transition: background-color 140ms ease;
 }
 
 .stat-label-wrap {
@@ -636,6 +632,16 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  transition: transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .build-stat:hover {
+    background-color: rgba(200, 169, 110, 0.05);
+  }
+  .build-stat:hover .stat-label-wrap {
+    transform: translateX(4px);
+  }
 }
 
 .stat-name {
@@ -645,7 +651,7 @@
 
 .build-stat-detail {
   color: #79bf8c;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -673,7 +679,7 @@
   border: 1px solid rgba(255, 255, 255, 0.07);
   background: radial-gradient(ellipse at 25% 50%, rgba(200, 169, 110, 0.08), transparent 70%),
               rgba(11, 15, 22, 0.5);
-  border-radius: 3px;
+  border-radius: 12px;
 }
 
 .equipment-artwork {
@@ -684,7 +690,7 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: radial-gradient(circle at 50% 60%, rgba(255, 255, 255, 0.12), transparent 70%),
               linear-gradient(145deg, rgba(255, 255, 255, 0.06), rgba(9, 13, 20, 0.8));
-  border-radius: 3px;
+  border-radius: 10px;
 }
 
 .equipment-artwork.rarity-5 {
@@ -726,7 +732,7 @@
   left: 6px;
   bottom: 4px;
   color: #f3d49c;
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 1px;
   text-shadow: 0 1px 6px #000;
 }
@@ -742,9 +748,9 @@
 
 .equipment-kicker {
   color: var(--gold);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
 }
 
 .weapon-showcase-info h3 {
@@ -759,7 +765,7 @@
 .weapon-level-text {
   margin: 0;
   color: #929baa;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .weapon-level-text span {
@@ -771,7 +777,7 @@
   border: 1px solid rgba(200, 169, 110, 0.45);
   background: rgba(200, 169, 110, 0.15);
   color: #f2e2be;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   border-radius: 999px;
 }
@@ -791,12 +797,12 @@
   padding: 8px 11px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.025);
-  border-radius: 2px;
+  border-radius: 8px;
 }
 
 .weapon-stat-pill span {
   color: #8c97a8;
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .weapon-stat-pill strong {
@@ -821,9 +827,9 @@
   border: 1px solid rgba(200, 169, 110, 0.35);
   background: rgba(200, 169, 110, 0.09);
   color: #e4cda1;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
-  border-radius: 2px;
+  border-radius: 8px;
 }
 
 .artifact-total-cv-pill {
@@ -831,9 +837,9 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.035);
   color: #cbd3de;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
-  border-radius: 2px;
+  border-radius: 8px;
 }
 
 .artifact-build-list {
@@ -849,7 +855,7 @@
   padding: 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: linear-gradient(165deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.012));
-  border-radius: 3px;
+  border-radius: 12px;
   transition: transform 0.28s ease, border-color 0.25s ease, background 0.25s ease;
 }
 
@@ -872,9 +878,9 @@
 
 .artifact-slot-badge {
   color: var(--gold);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -890,7 +896,7 @@
 .artifact-set-name {
   margin: 0;
   color: #8893a2;
-  font-size: 9px;
+  font-size: 10px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -901,9 +907,9 @@
   border: 1px solid rgba(200, 169, 110, 0.4);
   background: rgba(200, 169, 110, 0.12);
   color: #f2e1be;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
-  border-radius: 2px;
+  border-radius: 6px;
 }
 
 .artifact-main-stat {
@@ -914,12 +920,12 @@
   padding: 8px 10px;
   border: 1px solid rgba(200, 169, 110, 0.18);
   background: rgba(200, 169, 110, 0.05);
-  border-radius: 2px;
+  border-radius: 8px;
 }
 
 .main-stat-label {
   color: #b5becc;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 500;
 }
 
@@ -936,9 +942,9 @@
   gap: 6px;
   margin: 11px 0 6px;
   color: #838e9e;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
 
 .piece-cv-badge {
@@ -967,7 +973,7 @@
 
 .substat-label {
   color: #929baa;
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .substat-value {
@@ -981,7 +987,7 @@
 .artifact-roll-note {
   margin: 14px 0 0;
   color: #727e90;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.6;
 }
 
@@ -1003,7 +1009,7 @@
   padding: 12px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.022);
-  border-radius: 3px;
+  border-radius: 12px;
   transition: border-color 0.25s ease, background 0.25s ease;
 }
 
@@ -1043,9 +1049,9 @@
 
 .talent-type-label {
   color: var(--gold);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
 }
 
 .talent-name {
@@ -1078,10 +1084,10 @@
   border: 1px solid rgba(229, 191, 121, 0.5);
   background: rgba(229, 191, 121, 0.16);
   color: #f2e2be;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  border-radius: 2px;
+  border-radius: 6px;
 }
 
 /* 5. Constellations Panel */
@@ -1097,7 +1103,7 @@
   padding: 12px 8px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.02);
-  border-radius: 3px;
+  border-radius: 12px;
   transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.25s ease, opacity 0.25s ease;
 }
 
@@ -1148,9 +1154,9 @@
 }
 
 .const-status {
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   color: #7d8898;
 }
 
@@ -1479,9 +1485,9 @@
 
 .loader-uid-tag {
   color: #636e80;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
 }
 
 /* --------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Lock, Sparkles, X } from "lucide-react";
 import type { ConstellationInfo } from "@/lib/types";
 import type { ConstellationLoreNote } from "@/lib/genshin-notes";
@@ -34,6 +34,42 @@ function ConstellationStarMap({
 }: ConstellationStarMapProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(0);
+  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const graceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const instantTooltipRef = useRef(false);
+
+  const showTooltip = (idx: number) => {
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    if (graceTimerRef.current) clearTimeout(graceTimerRef.current);
+    if (instantTooltipRef.current || hoveredIndex !== null) {
+      instantTooltipRef.current = true;
+      setHoveredIndex(idx);
+      return;
+    }
+    hoverTimerRef.current = setTimeout(() => {
+      instantTooltipRef.current = true;
+      setHoveredIndex(idx);
+    }, 250);
+  };
+
+  const hideTooltip = () => {
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    setHoveredIndex(null);
+    if (graceTimerRef.current) clearTimeout(graceTimerRef.current);
+    graceTimerRef.current = setTimeout(() => {
+      instantTooltipRef.current = false;
+    }, 200);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+      if (graceTimerRef.current) clearTimeout(graceTimerRef.current);
+    };
+  }, []);
 
   const notesByIndex = useMemo(() => {
     const map = new Map<number, ConstellationLoreNote>();
@@ -117,7 +153,7 @@ function ConstellationStarMap({
           <button
             type="button"
             key={c.index}
-            className={`constellation-star-node absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer z-10 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:scale-110 active:scale-95 bg-transparent border-0 p-0 ${
+            className={`constellation-star-node absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer z-10 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] [@media(hover:hover)_and_(pointer:fine)]:hover:scale-110 active:scale-95 bg-transparent border-0 p-0 ${
               isSelected ? "scale-110" : ""
             }`}
             style={{
@@ -127,26 +163,32 @@ function ConstellationStarMap({
             aria-label={`Inspect ${nodeTitle} (C${c.index})`}
             aria-pressed={isSelected}
             onClick={() => setSelectedIndex((prev) => (prev === idx ? null : idx))}
-            onMouseEnter={() => setHoveredIndex(idx)}
-            onMouseLeave={() => setHoveredIndex(null)}
+            onMouseEnter={() => showTooltip(idx)}
+            onMouseLeave={hideTooltip}
+            onFocus={() => showTooltip(idx)}
+            onBlur={hideTooltip}
           >
             {/* Circular Glass Star Frame (opaque dark backing, zero nested backdrop-blur) */}
             <div
               className={`relative w-9 h-9 sm:w-11 sm:h-11 rounded-full border grid place-items-center transition-[transform,border-color,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                 c.unlocked
-                  ? "border-current bg-[#121927] shadow-lg"
+                  ? "border-current bg-[#121927]"
                   : isSelected
                     ? "border-white/50 bg-[#121825] opacity-90"
                     : "border-white/15 bg-[#0b0e16]/90 opacity-60"
               }`}
               style={{
                 color: c.unlocked ? elementColor : "#788496",
-                boxShadow:
-                  isSelected || c.unlocked
-                    ? `0 0 ${isSelected ? "20px" : "14px"} ${elementGlow}`
-                    : undefined,
               }}
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-full transition-opacity duration-200"
+                style={{
+                  boxShadow: `0 0 ${isSelected ? "20px" : "14px"} ${elementGlow}`,
+                  opacity: isSelected || c.unlocked ? 1 : 0,
+                }}
+              />
               {c.icon ? (
                 <div className="relative w-6 h-6 sm:w-7 sm:h-7 rounded-full overflow-hidden">
                   <Image
